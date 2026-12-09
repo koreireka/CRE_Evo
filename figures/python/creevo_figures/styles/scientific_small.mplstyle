@@ -1,0 +1,44 @@
+# Figure properties
+figure.figsize: 4.0, 3.0
+
+# Font properties
+text.usetex: True
+text.latex.preamble: \usepackage{amsmath} \usepackage[cm]{sfmath}
+font.family: "Computer Modern Sans Serif"
+font.size: 18
+
+# Axes properties
+axes.linewidth: 1
+axes.labelpad: 3
+axes.titlesize : 18
+axes.labelsize : 18
+
+# TICKS
+xtick.labelsize : 14
+xtick.direction : in
+xtick.major.pad : 10
+ytick.labelsize : 14
+ytick.direction : in
+xtick.color : (0.0,0.0,0.0)
+ytick.color : (0.0,0.0,0.0)
+
+xtick.major.size: 3.5
+xtick.minor.size: 2
+ytick.major.size: 3.5
+ytick.minor.size: 2
+
+xtick.major.width     : 0.5 # Default 0.8
+ytick.major.width     : 0.5 # Default 0.8
+xtick.minor.width     : 0.4 # Default 0.6
+ytick.minor.width     : 0.4 # Default 0.6
+
+# Legend properties
+legend.framealpha: 0.5
+legend.frameon: True
+legend.fontsize: 14
+
+# Line properties
+axes.prop_cycle: cycler(color=['008fd5','fc4f30', 'e5ae38','6d904f','8b8b8b','810f7c'])
+lines.linewidth: 1.5
+
+savefig.dpi: 600

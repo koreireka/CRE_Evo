@@ -1,0 +1,173 @@
+# Index of the figure notebooks: what each one draws, which data it reads, what it computes itself, and how long a first run takes.
+# Read by `python run_figures.py --list`; the same information, with the paper's panels, is in README.md and docs/figure_map.md.
+#
+# data:      folders of figures/data/plotting_data/ that the notebook reads (shipped, processed results)
+# computes:  what the notebook recomputes with the C programs of simulator/ (results are cached in figures/cache/)
+#              resimulate  - re-runs grid points of the simulator (100 replicates each; --quick defaults use fewer where noted)
+#              sampler     - draws random CREs with simulator/src/tools/neutral_sampler (statistics of random sequences)
+#              stats       - needs precomputed statistics that are not shipped (see the note)
+# time:      first run on two shared cores with the quick defaults of the notebook (cache empty); reruns take seconds to minutes
+#            because everything expensive is cached. "-" = plots from the shipped tables only.
+
+main:
+  - id: fig01
+    notebook: notebooks/main/fig01_model.ipynb
+    figures: ["1"]
+    title: Model of regulatory-sequence evolution
+    data: [stlc]
+    computes: [resimulate]
+    time: 15-30 min
+    note: panel C and H re-simulate one STLC grid point (trajectories, evolved CREs); the other panels are schematics from the model equations
+  - id: fig02
+    notebook: notebooks/main/fig02_stlc.ipynb
+    figures: ["2"]
+    title: Adaptation in the sharp-threshold low-concentration (STLC) limit
+    data: [stlc]
+    computes: [resimulate]
+    time: 15-30 min
+    note: shares its re-simulated grid points with Fig. 1; STLC runs agree with the shipped scans statistically, not run by run
+  - id: fig03
+    notebook: notebooks/main/fig03_information_theory.ipynb
+    figures: ["3"]
+    title: Information-theoretic prediction of the adaptation rate in the STLC limit
+    data: [stlc]
+    computes: [sampler, resimulate]
+    time: ~25 min
+    note: information curves D(mu) from 10^7 random CREs per curve (also used by S3)
+  - id: fig04
+    notebook: notebooks/main/fig04_beyond_stlc.ipynb
+    figures: ["4"]
+    title: Beyond the sharp threshold - information, adaptation rate and optimum
+    data: [smooth_threshold]
+    computes: [resimulate]
+    time: seconds once the optima are cached; first run ~2 min per slow optimum
+    note: re-runs the optimum of eight smooth-threshold scans (bit for bit, except a few; see simulator/docs/verification.md)
+  - id: fig05
+    notebook: notebooks/main/fig05_information.ipynb
+    figures: ["5"]
+    title: Information in the adapted CREs and the speed of adaptation
+    data: [smooth_threshold]
+    computes: [resimulate, sampler]
+    time: seconds once cached; first run re-simulates the optima and draws 10^8 random CREs
+    note: D_fit needs the stationary fitness of the adapted CREs and the fitness of 10^8 random CREs
+  - id: fig06
+    notebook: notebooks/main/fig06_cooperativity.ipynb
+    figures: ["6"]
+    title: Cooperative binding makes adaptation faster and shifts the optimum
+    data: [cooperativity, smooth_threshold]
+    computes: [resimulate]
+    time: ~2 min on a first run (measured with an empty cache), seconds once cached
+    note: synergy (eta = 3) and homodimer (Ec = -4, approximate model) optima re-run bit for bit
+
+si:
+  - id: figS01
+    notebook: notebooks/si/figS01_selection_strength.ipynb
+    figures: ["S1"]
+    title: Selection strength of the fixed mutations
+    data: [smooth_threshold]
+    computes: [stats]
+    time: needs selection_stats_*.npz first
+    note: "selection_stats_*.npz are not shipped (made from the raw runs with `python -m creevo_figures.selection`); the notebook says how"
+  - id: figS02
+    notebook: notebooks/si/figS02_stlc_without_crosstalk.ipynb
+    figures: ["S2"]
+    title: Control without crosstalk in the STLC limit
+    data: [stlc]
+    computes: [resimulate]
+    time: ~1 min
+  - id: figS03
+    notebook: notebooks/si/figS03_stlc_eps_l_scan.ipynb
+    figures: ["S3"]
+    title: STLC limit for all eps and l
+    data: [stlc]
+    computes: [sampler, resimulate]
+    time: ~2 min after Fig. 3 (shared cache); ~20 min from scratch
+  - id: figS04_S05
+    notebook: notebooks/si/figS04_S05_smooth_gp_maps.ipynb
+    figures: ["S4", "S5"]
+    title: Smooth GP maps - effect of l, eps and T
+    data: [smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run a few minutes
+  - id: figS06_S07
+    notebook: notebooks/si/figS06_S07_information_measures.ipynb
+    figures: ["S6", "S7"]
+    title: Measures of accumulated information and the rate of adaptation
+    data: [smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+  - id: figS08
+    notebook: notebooks/si/figS08_delta_alpha_dependence.ipynb
+    figures: ["S8"]
+    title: Adaptation rate over the steepness delta and N*alpha
+    data: [smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+  - id: figS09_S10
+    notebook: notebooks/si/figS09_S10_cooperative_gp_maps.ipynb
+    figures: ["S9", "S10"]
+    title: GP maps with and without cooperative interactions
+    data: [cooperativity, smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+  - id: figS11
+    notebook: notebooks/si/figS11_synergy_eta_scan.ipynb
+    figures: ["S11"]
+    title: Synergistic cooperativity - scan over eta
+    data: [cooperativity, smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+  - id: figS12
+    notebook: notebooks/si/figS12_homodimer_full_model.ipynb
+    figures: ["S12"]
+    title: Homodimer cooperativity - scan over Ec with the full dimer model
+    data: [cooperativity]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+    note: the only place where the full dimer partition function (MODEL=dimer_full) is used
+  - id: figS13
+    notebook: notebooks/si/figS13_repression_stlc.ipynb
+    figures: ["S13"]
+    title: A minimal model in the STLC limit including repression
+    data: [repression_stlc, stlc]
+    computes: [sampler, resimulate]
+    time: ~1 min
+  - id: figS14
+    notebook: notebooks/si/figS14_repression_smooth.ipynb
+    figures: ["S14"]
+    title: A minimal model with repression on realistic GP maps
+    data: [repression_smooth, smooth_threshold]
+    computes: [resimulate]
+    time: ~1 min on a first run (measured with an empty cache), seconds once cached
+
+si_text:
+  - id: si_text_stlc
+    notebook: notebooks/si/si_text_stlc.ipynb
+    figures: ["F1", "F3", "F4", "F5"]
+    title: Supporting text of the STLC limit
+    data: [smooth_threshold, stlc]
+    computes: [sampler, resimulate]
+    time: panels F1-F4 minutes; the F5 heat map re-simulates 12 grid points of the sharp-threshold scan - allow a few hours (cached)
+    note: the F5 panel uses NREP_GRID = 20 replicates per grid point unless FULL = True
+  - id: si_text_smooth
+    notebook: notebooks/si/si_text_smooth.ipynb
+    figures: ["F6", "F7"]
+    title: Supporting text of the smooth-threshold model
+    data: [smooth_threshold]
+    computes: [resimulate]
+    time: seconds once cached; first run re-simulates the optima
+  - id: si_text_delta
+    notebook: notebooks/si/si_text_delta.ipynb
+    figures: ["F8", "F9", "F10", "F11"]
+    title: Steepness delta of the GP map; D_fit for other delta
+    data: [smooth_threshold]
+    computes: [resimulate, sampler]
+    time: seconds once cached; first run re-simulates eight optima and draws 10^7 random CREs
+    note: some optima reproduce statistically (the notebook prints which)
+  - id: si_text_repression
+    notebook: notebooks/si/si_text_repression.ipynb
+    figures: ["F12", "F13"]
+    title: Multiple optima with repression
+    data: [repression_smooth, repression_stlc, stlc]
+    computes: [sampler, resimulate]
+    time: a few minutes

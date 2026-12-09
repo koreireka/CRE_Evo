@@ -1,0 +1,114 @@
+original_path,category,paper_figure_preprint_v1,confidence,plot_folders_written,note,final_figures,final_confidence,proposed_action
+STLC_with_repressor/generate_input_params.ipynb,UPSTREAM,repressor variant (final version),medium,,table / sequence organisation,,,
+STLC_with_repressor/info_calc/calculate_cooperative_rho.py,UPSTREAM,repressor variant of Fig 3,medium,,info-theory scripts,,,
+STLC_with_repressor/info_calc/cooperativity_model.ipynb,UPSTREAM,repressor variant of Fig 3,medium,specific_param_combinations,information-theory quantities,,,
+STLC_with_repressor/info_calc/save_load.py,HELPER,-,high,,pickle+lzma save/load helper (two diverged versions),,,
+STLC_with_repressor/organize_sequences.ipynb,UPSTREAM,repressor variant (final version),medium,,table / sequence organisation,,,
+STLC_with_repressor/plot_codes/Figure2_BSstructure.ipynb,REPRESSOR,repressor variants of Figs 1-3 / SI (final version),medium,binding_sites,needs the final paper's figure list to number,S13; F12,high,"DONE -> figures/notebooks/si/figS13_repression_stlc.ipynb, figures/notebooks/si/si_text_repression.ipynb"
+STLC_with_repressor/plot_codes/bs_exp_plot_func.py,HELPER,-,high,,plotting helpers,,,
+STLC_with_repressor/plot_codes/info_time_curves.ipynb,REPRESSOR,repressor variants of Figs 1-3 / SI (final version),medium,info_time,needs the final paper's figure list to number,S13; F12,high,"DONE -> figures/notebooks/si/figS13_repression_stlc.ipynb, figures/notebooks/si/si_text_repression.ipynb"
+STLC_with_repressor/plot_codes/model_plots.ipynb,REPRESSOR,repressor variants of Figs 1-3 / SI (final version),medium,Figure1plots;Figure2plots;model,needs the final paper's figure list to number,S13; F12,high,"DONE -> figures/notebooks/si/figS13_repression_stlc.ipynb, figures/notebooks/si/si_text_repression.ipynb"
+STLC_with_repressor/plot_codes/rates.ipynb,REPRESSOR,repressor variants of Figs 1-3 / SI (final version),medium,SI_plots,needs the final paper's figure list to number,S13; F12,high,"DONE -> figures/notebooks/si/figS13_repression_stlc.ipynb, figures/notebooks/si/si_text_repression.ipynb"
+cooperativity_model/cooperativity_core_codes/generate_input_params.ipynb,UPSTREAM,Fig 6,high,,parameter tables,,,
+cooperativity_model/dimer_cooperaritivity.ipynb,UNCERTAIN,Fig 6 / SI (dimer),low,,exploration of dimer runs; writes to dimer_coop/ fitness_time/,,,
+cooperativity_model/dimer_core_codes/generate_input_params.ipynb,UPSTREAM,Fig 6,high,,parameter tables,,,
+cooperativity_model/dimer_fitness_time_BS_plots.ipynb,UNCERTAIN,Fig 6 / SI (dimer),low,Figure3plots;dimer_coop;fitness_time,exploration of dimer runs; writes to dimer_coop/ fitness_time/,,,
+cooperativity_model/organize_output.ipynb,UPSTREAM,"Fig 6, S9, S10",high,,"raw runs -> times, rates, sequences",,,
+cooperativity_model/plot_codes/Figure5_BS.ipynb,MAIN,"Fig 6 (+ S9, S10)",high,Figure5plots,"cooperativity: rates, optimal cmax, site composition",Fig 6,high,DONE -> figures/notebooks/main/fig06_cooperativity.ipynb
+cooperativity_model/plot_codes/Figure5_time_over_coop.ipynb,MAIN,"Fig 6 (+ S9, S10)",high,Figure5plots,"cooperativity: rates, optimal cmax, site composition",Fig 6,high,DONE -> figures/notebooks/main/fig06_cooperativity.ipynb
+cooperativity_model/plot_codes/Untitled.ipynb,EXPLORATORY,-,high,dimer_comparison,scratch notebook,,,
+cooperativity_model/plot_codes/bs_exp_plot_func.py,HELPER,-,high,,plotting helpers,,,
+cooperativity_model/plot_codes/cmax_homodimer_scale.ipynb,SI,"S9, S10",medium,SI_figs_dimerCoop_ec_scan,"heterodimer / Ec / eta scans, approximate vs full dimer",S12,high,DONE -> figures/notebooks/si/figS12_homodimer_full_model.ipynb
+cooperativity_model/plot_codes/compare_dimer_solutions.ipynb,SI,"S9, S10",medium,dimer_comparison,"heterodimer / Ec / eta scans, approximate vs full dimer",(full vs approx: 'not shown'),medium,drop (confirmed by author)
+cooperativity_model/plot_codes/comparison_homo_vs_heteroDimer.ipynb,MAIN,"Fig 6 (+ S9, S10)",high,Figure5plots,"cooperativity: rates, optimal cmax, site composition",Fig 6,high,covered by fig06_cooperativity / figS09_S10 (no separate notebook)
+cooperativity_model/plot_codes/comparison_noCoop_Synergy_Dimer.ipynb,SI,"S9, S10",medium,SI_fig5,"heterodimer / Ec / eta scans, approximate vs full dimer",S9; S10,high,"DONE -> figures/notebooks/si/figS09_S10_cooperative_gp_maps.ipynb (S9 and S10 share the site statistics, one notebook)"
+cooperativity_model/plot_codes/comparison_plots_rates.ipynb,SI,"S9, S10",medium,SI_figs_coop_nocoop,"heterodimer / Ec / eta scans, approximate vs full dimer",(earlier S9/S10 or S1?),low,drop (confirmed by author)
+cooperativity_model/plot_codes/rho_values.py,HELPER,-,high,,plotting helpers,,,
+cooperativity_model/plot_codes/selection_coeff.ipynb,SI,S1,high,selection_coeff_DFE,selection-coefficient dynamics (synergy version),(earlier S9/S10 or S1?),low,drop (confirmed by author)
+cooperativity_model/plot_codes/synergy_eta_scan.ipynb,SI,"S9, S10",medium,SI_figs_synergy_eta_scan,"heterodimer / Ec / eta scans, approximate vs full dimer",S11,high,DONE -> figures/notebooks/si/figS11_synergy_eta_scan.ipynb
+limit_cooperativity_model/info_calc/calculate_cooperative_rho.py,UPSTREAM,Fig 3,high,,info-theory scripts run on the cluster,,,
+limit_cooperativity_model/info_calc/cooperativity_model-Copy1.ipynb,DUPLICATE,-,high,specific_param_combinations,byte-identical copy of cooperativity_model.ipynb,,,
+limit_cooperativity_model/info_calc/cooperativity_model.ipynb,UPSTREAM,"Fig 3 (D, rho distributions)",high,specific_param_combinations,information-theory quantities from random sequences,,,
+limit_cooperativity_model/info_calc/save_load.py,HELPER,-,high,,pickle+lzma save/load helper (two diverged versions),,,
+limit_cooperativity_model/plot_codes/Figure1_new.ipynb,MAIN,Fig 2,high,Figure1plots,"STLC results: trajectories, mismatch classes, site composition, rate vs mu",Fig 2,high,merge -> fig02_stlc
+limit_cooperativity_model/plot_codes/Figure2_BSstructure.ipynb,MAIN,Fig 3G-I,high,Figure2plots,binding-site structure,Fig 3,high,merge -> fig03_information_theory
+limit_cooperativity_model/plot_codes/Figure2_new.ipynb,MAIN,Fig 3,high,Figure2plots;SI_plots,information-theory prediction vs simulation,Fig 3,high,merge -> fig03_information_theory
+limit_cooperativity_model/plot_codes/Figure2_overallAlpha.ipynb,MAIN,Fig 3E / SI S3,medium,Figure2plots;SI_plots,"rates over N, alpha",Fig 3,high,merge -> fig03_information_theory
+limit_cooperativity_model/plot_codes/SI_plots_fig1&2.ipynb,SI,"S2, S3",medium,SI_plots,no-crosstalk control (reads rho); rate approximation,S2; S3 (full); F4; F5,high,"DONE -> figures/notebooks/si/figS02_*.ipynb, figS03_*.ipynb, si_text_stlc.ipynb"
+limit_cooperativity_model/plot_codes/SI_plots_fig2_compact.ipynb,SI,S3,medium,SI_plots,compact versions of the S3 panels,S3,high,merge -> figS03
+limit_cooperativity_model/plot_codes/bs_exp_plot_func.py,HELPER,-,high,,plotting helpers,,,
+limit_cooperativity_model/plot_codes/explnatory_plots.ipynb,SI,"Fig 3A,B / SI (explanatory)",low,SI_plots,explanatory schematics,F3; F1,high,DONE -> figures/notebooks/si/si_text_stlc.ipynb
+limit_cooperativity_model/plot_codes/exploring_rich_model_limit.ipynb,EXPLORATORY,-,medium,explore_params;limit_results,writes to explore_params/,-,medium,drop (confirmed by author)
+limit_cooperativity_model/plot_codes/fig1_plot_functions.py,HELPER,-,high,,plotting helpers,,,
+limit_cooperativity_model/plot_codes/fitness.ipynb,UPSTREAM,Figs 2-3,medium,,organizes sequences / fitness from raw runs,,,
+limit_cooperativity_model/plot_codes/generate_input_params.ipynb,UPSTREAM,Figs 2-3,high,,extends the mu grid to replicates 100-999 (needs the base grid file),,,
+limit_cooperativity_model/plot_codes/model_plots.ipynb,MAIN,"Fig 1 (+ panels of Figs 2, S2)",medium,Figure1plots;Figure2plots;SI_plots,"model schematic panels, finished in Inkscape",Fig 1; F1,medium,DONE -> figures/notebooks/main/fig01_model.ipynb
+no_cooperativity_model/Untitled.ipynb,EXPLORATORY,-,high,,scratch notebook,,,
+no_cooperativity_model/calc_KL_div.ipynb,UPSTREAM,"Fig 5, S6-S8",high,,D_mm and D_fit,,,
+no_cooperativity_model/calc_KL_div_fitness.ipynb,UPSTREAM,"Fig 5, S6-S8",high,KL_plots,D_mm and D_fit,,,
+no_cooperativity_model/calc_KL_div_fitness_smoothThr.ipynb,UPSTREAM,"Fig 5, S6-S8",high,KL_plots,D_mm and D_fit,,,
+no_cooperativity_model/calc_neutral_fitness_dist.ipynb,UPSTREAM,"Fig 5, S6-S8",high,,D_mm and D_fit,,,
+no_cooperativity_model/cooperativity_core_codes/Untitled.ipynb,EXPLORATORY,-,high,,scratch notebook,,,
+no_cooperativity_model/cooperativity_core_codes/generate_input_params.ipynb,UPSTREAM,Figs 4-6,high,Figure3plots,parameter tables,,,
+no_cooperativity_model/dimer_cooperaritivity.ipynb,DUPLICATE,-,high,,byte-identical copy in cooperativity_model/,(older versions of Fig 4 / Fig 6),low,drop or ask author
+no_cooperativity_model/dimer_core_codes/look_up_table_for_init.ipynb,UPSTREAM,Fig 6 (dimer),low,,tiny helper for dimer start sequences,,,
+no_cooperativity_model/dimer_fitness_time_BS_plots.ipynb,DUPLICATE,-,high,Figure3plots;dimer_coop;fitness_time,byte-identical copy in cooperativity_model/,(older versions of Fig 4 / Fig 6),low,drop or ask author
+no_cooperativity_model/fitness_time_BS_plots.ipynb,SI,SI (explanatory),low,binding_sites;fitness_time,fitness_time / binding_sites,(older versions of Fig 4 / Fig 6),low,drop (confirmed by author)
+no_cooperativity_model/info_calculations/calc_KL_div.py,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/calc_information_thr.ipynb,UPSTREAM,Figs 4-5,high,specific_param_combinations,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/calc_neutral_fitness_dist.py,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/calculate_cooperative_rho.py,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/calculate_mismatch_stats.py,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/generate_input_files.ipynb,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/info_data_conversion.ipynb,UPSTREAM,Figs 4-5,high,,information calculations (run on the cluster),,,
+no_cooperativity_model/info_calculations/save_load.py,HELPER,-,high,,pickle+lzma save/load helper (two diverged versions),,,
+no_cooperativity_model/organize_output.ipynb,UPSTREAM,Figs 4-6,high,binding_sites;fitness_time,"raw runs -> times, rates, sequences",,,
+no_cooperativity_model/organize_output_atOptimum.ipynb,UPSTREAM,Figs 4-6,high,,"raw runs -> times, rates, sequences",,,
+no_cooperativity_model/organize_output_similarity.ipynb,EXPLORATORY,-,medium,,similarity scan,,,
+no_cooperativity_model/pfix_selection_effects.ipynb,EXPLORATORY,-,medium,,exploration,,,drop (confirmed by author)
+no_cooperativity_model/plot_codes/D_fitness_alpha_transform.ipynb,SI,S8 / delta dependence,low,SI_deltaDep,SI_deltaDep; check numbering,S8; F10; F11,high,"DONE -> figures/notebooks/si/figS08_delta_alpha_dependence.ipynb, si_text_delta.ipynb"
+no_cooperativity_model/plot_codes/D_fitness_delta_dep.ipynb,SI,S8 / delta dependence,low,SI_deltaDep,SI_deltaDep; check numbering,S8; F10; F11,high,"DONE -> figures/notebooks/si/figS08_delta_alpha_dependence.ipynb, si_text_delta.ipynb"
+no_cooperativity_model/plot_codes/D_fitness_high.ipynb,MAIN,Fig 5,high,SI_fig4;newFigure4plots,"mismatch / fitness information (D_mm, D_fit)",Fig 5; S6; F2,high,merge -> fig05_information
+no_cooperativity_model/plot_codes/Dmm_rate_scans.ipynb,SI,"S6, S7, S8",medium,KL_plots;SI_fig3;SI_fig4,D_mm / D_fit across parameters; rate vs information,S6; S7; F2,medium,DONE -> figures/notebooks/si/figS06_S07_information_measures.ipynb (S7)
+no_cooperativity_model/plot_codes/Figure3_BS.ipynb,MAIN,Fig 4,high,Figure3plots,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; F7,high,DONE -> figures/notebooks/main/fig04_beyond_stlc.ipynb
+no_cooperativity_model/plot_codes/Figure3_rate_over_Nalpha.ipynb,MAIN,Fig 4,high,Figure3plots;SI_fig3,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; F7,high,DONE -> figures/notebooks/main/fig04_beyond_stlc.ipynb (panel E and its two-l SI version)
+no_cooperativity_model/plot_codes/Figure3_rates_info.ipynb,MAIN,Fig 4,high,Figure3plots,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; F7,high,DONE -> figures/notebooks/main/fig04_beyond_stlc.ipynb
+no_cooperativity_model/plot_codes/Figure4_explanation_plots.ipynb,MAIN,Fig 5,high,newFigure4plots,"mismatch / fitness information (D_mm, D_fit)",Fig 5; S6; F2,high,"DONE -> figures/notebooks/main/fig05_information.ipynb (panels A, B)"
+no_cooperativity_model/plot_codes/Figure5_BS.ipynb,MAIN,Fig 6 (older version),medium,Figure4plots,cooperativity; a newer copy is in cooperativity_model/plot_codes,(older versions of Fig 4 / Fig 6),low,drop (confirmed by author)
+no_cooperativity_model/plot_codes/Figure5_time_over_coop.ipynb,MAIN,Fig 6 (older version),medium,Figure4plots,cooperativity; a newer copy is in cooperativity_model/plot_codes,(older versions of Fig 4 / Fig 6),low,drop (confirmed by author)
+no_cooperativity_model/plot_codes/Mismatch_dist_alphaDep.ipynb,MAIN,Fig 5,high,newFigure4plots,"mismatch / fitness information (D_mm, D_fit)",Fig 5; S6; F2,high,merge -> fig05_information
+no_cooperativity_model/plot_codes/Untitled.ipynb,EXPLORATORY,-,high,,scratch notebook,,,
+no_cooperativity_model/plot_codes/alpha_delta_dependence_dynamics.ipynb,SI,S8 / delta dependence,low,SI_deltaDep,SI_deltaDep; check numbering,S8; F10; F11,high,DONE (S8 A-C) -> figures/notebooks/si/figS08_delta_alpha_dependence.ipynb; F11 panels -> figures/notebooks/si/si_text_delta.ipynb
+no_cooperativity_model/plot_codes/bs_exp_plot_func.py,HELPER,-,high,,plotting helpers,,,
+no_cooperativity_model/plot_codes/bs_exp_plot_func_old.py,HELPER,-,high,,plotting helpers,,,
+no_cooperativity_model/plot_codes/delta_dependence_dynamics.ipynb,SI,S8 / delta dependence,low,SI_deltaDep,SI_deltaDep; check numbering,F8; F9,high,DONE -> figures/notebooks/si/si_text_delta.ipynb
+no_cooperativity_model/plot_codes/explnatory_plots.ipynb,SI,"SI (explanatory / S4, S5?)",low,SI_fig3,"binding_sites, fitness_time",F6,medium,DONE -> figures/notebooks/si/si_text_smooth.ipynb
+no_cooperativity_model/plot_codes/fitness_stats_func.py,HELPER,-,high,,plotting helpers,,,
+no_cooperativity_model/plot_codes/fitness_time_BS_plots.ipynb,SI,"SI (explanatory / S4, S5?)",low,binding_sites;fitness_time,"binding_sites, fitness_time",(older versions of Fig 4 / Fig 6),low,drop (confirmed by author)
+no_cooperativity_model/plot_codes/full_selection_trajectories.ipynb,EXPLORATORY,-,medium,,uses the all-proposals selection output,,,
+no_cooperativity_model/plot_codes/info_measures_SI.ipynb,SI,"S6, S7, S8",medium,SI_fig4,D_mm / D_fit across parameters; rate vs information,S6; S7; F2,medium,DONE -> figures/notebooks/si/figS06_S07_information_measures.ipynb (S6)
+no_cooperativity_model/plot_codes/low_high_comparison.ipynb,MAIN,Fig 4,high,Figure3plots;SI_fig3,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; S4; S5,high,DONE -> figures/notebooks/main/fig04_beyond_stlc.ipynb (D) + figures/notebooks/si/figS04_S05_smooth_gp_maps.ipynb
+no_cooperativity_model/plot_codes/low_high_comparison_BS.ipynb,MAIN,Fig 4,high,Figure3plots;KL_plots;SI_fig3,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; S4; S5,high,DONE -> figures/notebooks/si/figS04_S05_smooth_gp_maps.ipynb
+no_cooperativity_model/plot_codes/presentation_plot.ipynb,EXPLORATORY,-,high,SI_fig3,presentation figure,,,drop (confirmed by author)
+no_cooperativity_model/plot_codes/rates_vs_info_over_params.ipynb,MAIN,Fig 5,high,newFigure4plots,"mismatch / fitness information (D_mm, D_fit)",Fig 5; S6; F2,high,"DONE -> figures/notebooks/main/fig05_information.ipynb (panels C, D)"
+no_cooperativity_model/plot_codes/results_over_Npop.ipynb,MAIN,Fig 4,high,Figure3plots,"beyond STLC: rates, binding sites, N and alpha dependence",Fig 4; F7,high,merge -> fig04_beyond_stlc
+no_cooperativity_model/plot_codes/save_data_to_plot.ipynb,UPSTREAM,Figs 4-6,medium,,prepares data for plotting from smart scans,,,
+no_cooperativity_model/plot_codes/selection_coeff.ipynb,SI,S1,high,selection_coeff_DFE,selection-coefficient dynamics (fixation events),S1,high,DONE -> figures/notebooks/si/figS01_selection_strength.ipynb (panels A-F from selection_coeff_allGPmaps; example-trajectory panels of selection_coeff are not in the final SI)
+no_cooperativity_model/plot_codes/selection_coeff_allGPmaps.ipynb,SI,S1,high,selection_coeff_DFE,selection-coefficient dynamics (fixation events),S1,high,DONE -> figures/notebooks/si/figS01_selection_strength.ipynb (panels A-F from selection_coeff_allGPmaps; example-trajectory panels of selection_coeff are not in the final SI)
+no_cooperativity_model/plot_codes/small_sample_genetic_vs_mismatch_info.ipynb,SI,SI (genetic_info_illustration),low,,toy genotype space,(Fig 5 inset?),low,drop (confirmed by author)
+no_cooperativity_model/save_load.py,HELPER,-,high,,pickle+lzma save/load helper (two diverged versions),,,
+no_cooperativity_model/similarity_scan/bs_exp_plot_func.py,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/ensemble_information_precheck.ipynb,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/first_exploration_similarity.ipynb,EXPLORATORY,-,medium,similarity_plots,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/motif_ensemble_design.ipynb,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/motif_similarity_vs_adaptation_rate.ipynb,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/motif_similarity_vs_adaptation_rate_v2.ipynb,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/similarity_scan/motif_similarity_vs_adaptation_rate_v3.ipynb,EXPLORATORY,-,medium,,motif-similarity scan; not described in the preprint text,,,drop (confirmed by author)
+no_cooperativity_model/stuck_sequences.ipynb,EXPLORATORY,-,medium,,exploration,,,drop (confirmed by author)
+smoothThr_repressor/core_codes/generate_input_params.ipynb,UPSTREAM,"repressor, smooth threshold",medium,,table / output organisation,,,
+smoothThr_repressor/organize_output.ipynb,UPSTREAM,"repressor, smooth threshold",medium,,table / output organisation,,,
+smoothThr_repressor/plot_codes/Untitled.ipynb,EXPLORATORY,-,high,,empty,,,
+smoothThr_repressor/plot_codes/adaptation_rate_analysis.ipynb,UNCERTAIN,repressor (SI?),low,,no plot folder; saves png into cwd,,,
+smoothThr_repressor/plot_codes/bs_exp_plot_func.py,HELPER,-,high,,plotting helpers,,,
+smoothThr_repressor/plot_codes/cmax_AB_scenarios.ipynb,REPRESSOR,"repressor comparison (SI, final version)",medium,AB_scenarios,SI_figs_repr_comparison / AB_scenarios,S14; F13,high,"DONE -> figures/notebooks/si/figS14_repression_smooth.ipynb, figures/notebooks/si/si_text_repression.ipynb"
+smoothThr_repressor/plot_codes/rate_plot_explore.ipynb,REPRESSOR,"repressor comparison (SI, final version)",medium,SI_figs_dimerCoop_ec_scan;SI_figs_repr_comparison,SI_figs_repr_comparison / AB_scenarios,S14; F13,high,"DONE -> figures/notebooks/si/figS14_repression_smooth.ipynb, figures/notebooks/si/si_text_repression.ipynb"

@@ -1,0 +1,14 @@
+# build products and local scratch
+build/
+dist/
+*.o
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+*.egg-info/
+simulator/data_out/
+simulator/inputs/
+simulator/tables/
+# what the notebooks write / compute (regenerated on demand)
+figures/output/
+figures/cache/

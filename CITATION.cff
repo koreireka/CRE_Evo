@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper."
+title: "Code for 'Regulatory architectures optimized for rapid evolution of gene expression'"
+type: software
+authors:
+  - family-names: "Borbély"
+    given-names: "Réka"
+  - family-names: "Hledík"
+    given-names: "Michal"
+  - family-names: "Tkačik"
+    given-names: "Gašper"
+preferred-citation:
+  type: article
+  title: "Regulatory architectures optimized for rapid evolution of gene expression"
+  authors:
+    - family-names: "Borbély"
+      given-names: "Réka"
+    - family-names: "Hledík"
+      given-names: "Michal"
+    - family-names: "Tkačik"
+      given-names: "Gašper"
+  doi: "10.1101/2025.06.10.658850"
+  journal: "bioRxiv"
+  year: 2025

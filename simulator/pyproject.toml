@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creevo"
+version = "0.2.0"
+description = "Simulator of CRE evolution (C code, parameter tables, launchers, post-processing) for 'Regulatory architectures optimized for rapid evolution of gene expression'"
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[tool.setuptools]
+package-dir = {"" = "python"}
+packages = ["creevo"]
