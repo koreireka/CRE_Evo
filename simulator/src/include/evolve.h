@@ -18,22 +18,9 @@
  *   SAVE_FINAL_ONLY     only write the initial and the final state (saves disk space)
  *   SAVE_FITNESS_ONLY   write the fitness trajectory only (no sequences, gene expression or selection
  *                       coefficients); for long runs of which only the fitness values are needed
- *
- * Legacy switch (see src/README.md, "Relation to the original programs"):
- *   LEGACY_GENE_DRAW    consume one rand() per proposal that used to pick which
- *                       of N promoters to mutate (N was 1). Keeps the random
- *                       stream of the original activation-model runs unchanged.
  */
 #ifndef EVOLVE_H
 #define EVOLVE_H
-
-#ifndef LEGACY_GENE_DRAW
-#  if defined(MODEL_ACTIVATION)
-#    define LEGACY_GENE_DRAW 1
-#  else
-#    define LEGACY_GENE_DRAW 0
-#  endif
-#endif
 
 static double fitness(double alpha, double g[NE])
 {
@@ -52,9 +39,6 @@ static double fitness(double alpha, double g[NE])
 /* Point mutation at a random position; m records what is needed to undo it. */
 static void propose_mutation(int *m)
 {
-#if LEGACY_GENE_DRAW
-    (void)rand();   /* was: gene = rand() % N, with N = 1 */
-#endif
     int loc = rand() % LX;
     int new_letter = rand() % 4;
 
@@ -79,7 +63,7 @@ static double rand_exp(double lambda)
 
 typedef struct {
     const char *fitness;
-    const char *gene_exp;
+    const char *expression;
     const char *selection;
     const char *sequences;
     const char *rho;        /* only used with SAVE_RHO */
@@ -90,7 +74,7 @@ static void evolve(double T, double alpha, double Npop, double d0, double epsilo
                    double par, double fitLevel, const OutputFiles *files)
 {
     FILE *f_fitness_out   = xfopen(files->fitness, "w");
-    FILE *f_g_out         = xfopen(files->gene_exp, "w");
+    FILE *f_g_out         = xfopen(files->expression, "w");
     FILE *f_selection_out = xfopen(files->selection, "w");
     FILE *f_sequences_out = xfopen(files->sequences, "w");
 #ifdef SAVE_RHO

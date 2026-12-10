@@ -1,23 +1,22 @@
 """Selection strength of the fixed mutations along adaptation trajectories (SI Fig. S1).
 
 Definition (as in the paper): at every fixation event of a trajectory,  N*s = N * (F_new - F_old) / F_old,  with the
-fitness values F that the simulator writes to `fitness/out_fitness<replicate>.dat` (one line per fixation: time and
+fitness values F that the simulator writes to `fitness/fitness_<replicate>.dat` (one line per fixation: time and
 fitness; the first line is the initial sequence). Only the part of the trajectory up to the first fitness above the
 stopping threshold F_thr(alpha) is used; replicates that never get there are left out.
 
 Per replicate we keep a handful of numbers (`COLUMNS`); the figure notebook only needs those, so they are stored in a
-small table instead of the raw trajectories. Two ways to make the table of a scan (a `to_1e-5_*.dat` file of
-figures/data/plotting_data):
+small table instead of the raw trajectories. Two ways to make the table of a scan (a `rate_*.dat` file of
+figures/data/<project>):
 
   python -m creevo_figures.selection from-runs   <scan> --run-dir <folder with eps<e>_l<l>_label<L>/ run folders>
       reads the fitness files of runs that exist already (e.g. the output of the HPC scan);
   python -m creevo_figures.selection regenerate  <scan> [--labels 1 2 3] [--jobs N]
-      re-runs the grid points with the C simulator first, checks each against the shipped scan row, and deletes the
-      raw output again (a slow grid point takes minutes, the whole scan hours; run it on a cluster). Where the archived
-      tables do not reproduce a row bit-for-bit (the alpha = 0.1 and 10 scans), the re-run is accepted if it is
-      statistically consistent with the row; `reproduced_exactly` in the output flags which grid points are which.
+      re-runs the grid points with the C simulator first, checks each against the shipped scan row (statistically: the re-run
+      is a new sample of the same process), and deletes the raw output again (a slow grid point takes minutes, the whole scan
+      hours; run it on a cluster).
 
-Both write figures/data/plotting_data/<project>/selection_stats_<alpha>... .npz, which `figures/notebooks/si/figS01_*.ipynb` reads.
+Both write figures/data/<project>/selection_stats_<scan parameters>.npz, which `figures/notebooks/si/figS01_*.ipynb` reads.
 By default only grid points where all replicates reach the threshold (success rate 1) are used, as in the paper.
 """
 import argparse
@@ -31,7 +30,7 @@ import warnings
 
 from scipy.stats import skew
 
-from .paths import plotting_data
+from .paths import data_dir
 from creevo.params import fit_level
 
 # one row per replicate; NaN everywhere if the replicate did not reach the threshold
@@ -60,7 +59,7 @@ def replicate_stats(fitness_file, npop, thr):
     if s is None or len(s[2]) == 0:
         return out
     time, _, sel = s
-    with warnings.catch_warnings():       # skew of a constant / single value is NaN, as in the original analysis
+    with warnings.catch_warnings():       # skew of a constant / single value is NaN
         warnings.simplefilter("ignore")
         sk = skew(sel)
     out[:] = [time[-1], sel.size, np.sum(sel > 0), np.sum(sel <= 0), np.mean(sel), np.std(sel),
@@ -69,20 +68,21 @@ def replicate_stats(fitness_file, npop, thr):
 
 
 def label_stats(run_dir, npop, thr, ns=100):
-    """(ns, len(COLUMNS)) array for the replicates in `<run_dir>/fitness/out_fitness<s>.dat`."""
+    """(ns, len(COLUMNS)) array for the replicates in `<run_dir>/fitness/fitness_<s>.dat`."""
     run_dir = Path(run_dir)
-    return np.array([replicate_stats(run_dir / "fitness" / f"out_fitness{s}.dat", npop, thr) for s in range(ns)])
+    return np.array([replicate_stats(run_dir / "fitness" / f"fitness_{s}.dat", npop, thr) for s in range(ns)])
 
 
 def _scan_info(scan):
-    from .optimum import parse_scan_name, _resolve_scan
+    from creevo.scans import scan_info
+    from .optimum import _resolve_scan
     path = _resolve_scan(scan, None)
-    return path, parse_scan_name(path.name)
+    return path, scan_info(path)
 
 
 def output_name(path, info):
-    return Path(path).parent / (f"selection_stats_{info['kind']}_eps{info['eps']:g}_l{info['l']}_T{info['T']}_alpha{info['alpha']:g}"
-                                f"_Npop{info['npop']}_delta{info['delta']}_{info['partype']}{info['par']}.npz")
+    stem = Path(path).stem
+    return Path(path).parent / ("selection_stats_" + (stem.split("_", 1)[1] if "_" in stem else stem) + ".npz")
 
 
 def stats_path(scan):
@@ -123,26 +123,25 @@ def stats_by_regeneration(scan, labels=None, min_success=1.0, jobs=None, keep_ru
     labels = _select_labels(data, labels, min_success)
     cache = Path(cache_dir) if cache_dir else cache_path("selection", path.stem[-70:])
     stats = np.full((len(labels), info["ns"], len(COLUMNS)), np.nan)
-    exact = np.zeros(len(labels), dtype=bool)
     for i, lab in enumerate(labels):
         f = cache / f"label{lab}.npz"
         if f.exists():                      # lets an interrupted regeneration resume
             z = np.load(f)
-            stats[i], exact[i] = z["stats"], bool(z["exact"])
+            stats[i] = z["stats"]
             continue
-        r = reproduce_grid_point(path, lab, jobs=jobs, verbose=verbose, run_tag="selection", allow_statistical=True)
-        stats[i], exact[i] = label_stats(r["run_dir"], info["npop"], thr, info["ns"]), r["exact"]
-        np.savez(f, stats=stats[i], exact=exact[i])
+        r = reproduce_grid_point(path, lab, jobs=jobs, verbose=verbose, run_tag="selection")
+        stats[i] = label_stats(r["run_dir"], info["npop"], thr, info["ns"])
+        np.savez(f, stats=stats[i])
         if not keep_runs:
             shutil.rmtree(r["run_dir"].parent, ignore_errors=True)
-    return _pack(path, info, data, labels, stats, exact)
+    return _pack(path, info, data, labels, stats)
 
 
-def _pack(path, info, data, labels, stats, exact=None):
+def _pack(path, info, data, labels, stats):
     rows = np.array([data[data[:, 11] == lab][0] for lab in labels])
     return dict(labels=np.array(labels), stats=stats, columns=np.array(COLUMNS), scan=path.name,
                 eps=rows[:, 0], l=rows[:, 1], par=rows[:, 2], cmax=rows[:, 3], mu=rows[:, 4], scan_rate=rows[:, 7],
-                scan_success=rows[:, 10], reproduced_exactly=(np.full(len(labels), True) if exact is None else exact),
+                scan_success=rows[:, 10],
                 alpha=info["alpha"], npop=info["npop"], threshold=fit_level(info["alpha"]))
 
 
@@ -150,7 +149,7 @@ def load_stats(scan_or_file, project=None):
     """Load a selection-statistics table (`selection_stats_*.npz`) as a dict of arrays."""
     p = Path(scan_or_file)
     if not p.is_file() and project:
-        p = Path(plotting_data(project)) / p.name
+        p = Path(data_dir(project)) / p.name
     z = np.load(p, allow_pickle=False)
     return {k: z[k] for k in z.files}
 
@@ -166,12 +165,12 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("from-runs", "regenerate"):
         p = sub.add_parser(name)
-        p.add_argument("scan", help="path of a to_1e-5_*.dat scan file")
+        p.add_argument("scan", help="path of a rate_*.dat scan file")
         p.add_argument("--labels", type=int, nargs="*", help="grid-point labels (default: all with success rate >= --min-success)")
         p.add_argument("--min-success", type=float, default=1.0)
         p.add_argument("-o", "--output", help="output .npz (default: next to the scan file)")
         if name == "from-runs":
-            p.add_argument("--run-dir", required=True, help="folder holding eps<e>_l<l>_label<L>/fitness/out_fitness<s>.dat")
+            p.add_argument("--run-dir", required=True, help="folder holding eps<e>_l<l>_label<L>/fitness/fitness_<s>.dat")
         else:
             p.add_argument("--jobs", type=int)
             p.add_argument("--keep-runs", action="store_true")

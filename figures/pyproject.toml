@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "creevo-figures"
-version = "0.2.0"
+version = "0.3.0"
 description = "Figure notebooks and analysis code for 'Regulatory architectures optimized for rapid evolution of gene expression'"
 requires-python = ">=3.10"
 dependencies = ["creevo", "numpy", "scipy", "matplotlib"]

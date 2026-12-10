@@ -9,82 +9,84 @@ scan is 100 replicates with the same parameters, different random start sequence
 
 ```
 simulator/
-  src/                 the C program (one source for all model variants) and two helper programs        src/README.md
-  workflows/           parameter tables -> runs, on this machine or as a SLURM array                       workflows/README.md
-  processing/          raw run folders -> the processed scan tables (`to_1e-5_*.dat`)                      processing/README.md
-  python/creevo/       the Python package behind workflows/ and processing/ (parameter tables, runner, organize)
-  data/                label tables of the scans of the paper and the recipes that expand them             data/README.md
-  tests/               regression test against checksums of the original programs
-  docs/verification.md what was checked, and how
-  CHANGES_FROM_ORIGINAL.md   what was done to the original code
+  src/               the C program (one source for all model variants) and two helper programs         src/README.md
+  workflows/         make_param_table.py, run_local.py, run_task.py, slurm_array.sbatch, compare_scan.py
+  python/creevo/     the Python package behind workflows/: params, scans, runner, organize, paths
+  tests/             smoke_test.sh (10 s)
 ```
 
-## Quick start
+Needs `make`, a C compiler (gcc or clang) and Python with numpy. `pip install -e .` (from `simulator/`) installs the package `creevo`; the scripts
+in `workflows/` also find it by themselves when run from the checkout. Everything below is run from `simulator/`. The folders `start/`, `tables/`,
+`runs/` and `scans/` that the commands create are ignored by git.
 
-Everything below is run from `simulator/`. Needs `make` and a C compiler (gcc or clang); Python is only needed for the launcher.
+## Quick start: one replicate
 
 ```bash
-make -C src MODEL=activation LC=6 NT=9           # build: monomer binding, motif length 6, 1 cognate + 8 noncognate TFs
-make -C src tools                                # helper programs (start-sequence generator, random-sequence sampler)
+make -C src MODEL=activation LC=6 NT=9      # monomer binding, motif length 6, NT = 1 cognate + 8 noncognate TFs
+make -C src tools                           # start-sequence generator and random-sequence sampler
 
-# 3 random start CREs, then one replicate (the optimum of the smooth-threshold map of Fig. 5: eps = 3, mu = 1.41, cmax = 3.22)
-src/build/generate_start_sequences 6 256 9 inputs/start_l6_NT9 --count 3
-src/build/grn_activation_LC6_LX256_NT9  100 1 100 4 3 1.41 1 3.22 2 0.99 0 1  out inputs/start_l6_NT9
+src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9 --count 3        # 3 random start CREs (l, CRE length, NT)
+# the optimum of the smooth-threshold map of Fig. 5: eps = 3, mu = 1.41, cmax = 3.22
+src/build/creevo_activation_l6_L256_NT9  100 1 100 4 3 1.41 1 3.22 2 0.99 0 1  out start/l6_L256_NT9
 ```
 
-The arguments are `T alpha Npop delta eps mu eta cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`). This run takes about a second
-and stops at the first time the fitness reaches 0.99; `out/fitness/out_fitness0.dat` holds time and fitness at every fixation, `out/gene_exp/`
-the expression in the two environments, `out/sequences/` the sequences.
+The arguments are `T alpha Npop delta eps mu eta cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`). The run takes about a second and
+stops at the first time the fitness reaches 0.99. `out/fitness/fitness_0.dat` holds time and fitness at every fixation, `out/expression/` the expression in the
+two environments, `out/sequences/` the sequences; `out/params.txt` lists the parameters and the file formats.
 
 ## Running a scan
 
-A scan is a **parameter table** with one line per simulation; the line number is the random seed. `workflows/` writes such tables, runs them
-locally or as a SLURM array and keeps the run folders in the layout that `python -m creevo.organize` reads:
+A scan is a **parameter table** with one row per simulation (12 columns, see `python/creevo/params.py`; the row number is the random seed). One grid
+point is 100 rows with the same `label` and different `index` (the replicate, which selects the start sequence).
 
 ```bash
-pip install -e .                                 # the package `creevo` (from simulator/); or set PYTHONPATH=python
-src/build/generate_start_sequences 6 256 9 inputs/initialSequences_l6_L256_xtalkingTFs8     # 100 start sequences (the launcher's default folder name)
+src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9                  # 100 start sequences (the launcher's default folder)
 workflows/make_param_table.py --out tables/smooth_l6.dat --eps 3 --l 6 --par 1 --nt 9 --alpha 1 --npop 100 --tsim 100 \
-    --mu logspace:-0.3:1:30 --cmax logspace:-1.5:1.75:35
-workflows/run_local.py --params tables/smooth_l6.dat --model activation --delta 4 -j 8 --skip-existing
-python -m creevo.organize --runs data_out/<run> --table <label table> --alpha 1 --out scan.dat
+    --mu logspace:-0.3:1:30 --cmax logspace:-1.5:1.75:35                      # 30 x 35 grid, 100 replicates
+workflows/run_local.py --params tables/smooth_l6.dat --model activation --delta 4 --build -j 8 --skip-existing     # this machine
+sbatch --array=1-$(grep -vc '^#' tables/smooth_l6.dat)%500 workflows/slurm_array.sbatch \
+    --params tables/smooth_l6.dat --model activation --delta 4                                                  # or a SLURM cluster
+python -m creevo.organize --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/smooth_l6.dat --delta 4 --out scans/smooth_l6.dat
 ```
 
-Details, the SLURM variant and the other models (synergy, repressor, homodimers) are in `workflows/README.md` and `processing/README.md`.
+`--band b,lower,upper` of `make_param_table.py` restricts a scan to a band around the ridge of optimal parameters (the "smart scans" of the paper). The runs go to
+`runs/<run>/eps<EPS>_l<L>_label<LABEL>/` (`--run-name` changes `<run>`), and `creevo.organize` turns them into a **scan file**: one row per grid point
+(`eps l par cmax mu`, mean and std of log10 of the first-hit time, of the rate, number of replicates that got there, fraction, label) with a header that records the
+parameters of the scan. That is the format of the shipped data in `../figures/data/`.
 
-## The scans of the paper
+| model | `--model` / build | `--par` is | notes |
+|---|---|---|---|
+| sharp threshold (`--delta 1e7`), smooth (`--delta 4`), synergy | `activation` | eta | |
+| ... with a repressor | `activation`, `NREP=1` | eta | TF 1 acts as repressor; `--nrep 1` for the launcher |
+| homodimer, approximate binding | `dimer_approx` | ec | start sequences with `--homodimer`; `--homodimer` for the launcher |
+| heterodimer; Ec scans with the full partition function | `dimer_full` | ec | hetero: start sequences without `--homodimer` |
 
-`data/input_tables/` holds the small *label tables* (one line per grid point) of the paper's scans, grouped by project folder, and
-`data/table_recipes.json` the recipes that turn them into the big tables (label table × replicates) that the original runs used. 70 of the original
-big tables are rebuilt byte for byte (one recipe, marked by a `note`, rebuilds a table whose archived version lists an older grid), so the
-simulations of a scan can be started again with the original seeds:
+Optional outputs: `EXTRA="-DSAVE_RHO"` (regulatory input), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION` (see `src/README.md`); pass the same
+string with `--extra` so that the launcher finds the executable. The stopping fitness depends on alpha (`creevo.params.fit_level`); `make_param_table.py --fitlevel 2` runs every
+replicate to `tsim`.
+
+## Re-running a shipped scan
+
+A scan file carries its own parameters, so it also defines the grid of a re-run: `make_param_table.py --from-scan` reads the grid points and the parameters
+(model, alpha, N, number of TFs, ...) from the file's header and writes the table, and prints the command that runs it:
 
 ```bash
-workflows/expand_param_table.py --help
+workflows/make_param_table.py --from-scan ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat --out tables/smooth_l6.dat
+src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9
+workflows/run_local.py --params tables/smooth_l6.dat --model activation --delta 4 --build -j 8      # (the printed command)
+python -m creevo.organize --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/smooth_l6.dat --delta 4 --out scans/smooth_l6.dat
+python workflows/compare_scan.py scans/smooth_l6.dat ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat
 ```
 
-| project folder | what it holds | formerly |
-|---|---|---|
-| `smooth_threshold` | smooth (δ = 4) and sharp-threshold GP maps, scans over ε, ℓ, n, α, N, δ (Figs. 4, 5, SI) | `no_cooperativity_model` |
-| `stlc` | the sharp-threshold, low-concentration limit (Figs. 1–3, S2, S3) | `limit_cooperativity_model` |
-| `cooperativity` | synergy (η) and homodimer (E_c) scans (Fig. 6, S9–S12) | `cooperativity_model` |
-| `repression_smooth` | one repressor, smooth GP map (S14, F12) | `smoothThr_repressor` |
-| `repression_stlc` | one repressor, STLC limit (S13) | `STLC_with_repressor` |
-
-The processed results of these scans (the `to_1e-5_*.dat` tables) are shipped with the figure notebooks (`../figures/data/plotting_data/`); raw
-output is not shipped (hundreds of GB).
+A scan has hundreds of grid points (hours on a cluster, 100 replicates each); a single grid point takes about 2 minutes. The re-run is a **new sample of the same
+stochastic process** (new start sequences and seeds), so it agrees with the shipped scan **statistically**: `compare_scan.py` lists the z-scores of the differences of the
+mean log10 time per grid point (expected for two independent samples: mean about 0, rms about 1). The time limit per grid point is chosen from the shipped mean
+first-hit time (`--tsim auto`).
 
 ## Tests
 
 ```bash
-tests/run_regression.sh          # builds every model, runs short fixed-seed simulations, compares all output files with tests/golden.md5
+tests/smoke_test.sh     # builds every model, a seed gives the same output twice, table -> runs -> scan file -> table from a scan (10 s)
 ```
 
-The checksums were produced by the original programs on Linux/glibc, so the test passes only if the new code reproduces them byte for byte.
-On other systems `rand()`, `drand48()`, `exp()` and `pow()` differ and trajectories (not statistics) can differ.
-
-## Where to read on
-
-* `src/README.md`: the model as implemented, build switches, command line, output files.
-* `CHANGES_FROM_ORIGINAL.md`: what was merged, what changed (little), what is new.
-* `docs/verification.md`: the checks behind "identical to the original".
+On other platforms than Linux/glibc `rand()`, `drand48()`, `exp()` and `pow()` differ: the trajectories of a seed differ, the statistics do not.

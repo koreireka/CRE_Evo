@@ -8,14 +8,11 @@
  *   LC          motif length (for dimer models: length of the compound site)
  *   LX          CRE length
  *   NT          number of TFs (1 cognate + NT-1 non-cognate)
- *   outdir      written as <outdir>/sequencesStart_<i>.dat, i = 0 .. count-1
+ *   outdir      written as <outdir>/start_<i>.dat, i = 0 .. count-1
  *   --homodimer the second half of every motif is a copy of the first half
  *   --count N   number of start sequences (default 100)
- *   --seed S    seed rand() with S. Without it rand() keeps its default seed,
- *               which is what the original runs did: the sequences are then the
- *               same on every glibc/Linux system, but NOT on other platforms
- *               (e.g. macOS), whose rand() differs. For a platform-independent
- *               ensemble use the start sequences shipped in the repository.
+ *   --seed S    seed rand() with S (default 1). The ensemble is the same on every
+ *               glibc/Linux system; other platforms have a different rand().
  *
  * Motifs are drawn so that any two differ in at least 3 positions (naive
  * rejection: no two motifs may match in >= 4 positions of the first half /
@@ -111,6 +108,7 @@ int main(int argc, char *argv[])
     const char *outdir = argv[4];
     int count = 100;
     homodimer = 0;
+    srand(1);
 
     for (int a = 5; a < argc; a++) {
         if (!strcmp(argv[a], "--homodimer")) homodimer = 1;
@@ -133,7 +131,7 @@ int main(int argc, char *argv[])
         size_t n = strlen(outdir) + 48;
         char *fname = malloc(n);
         if (!fname) die("out of memory", NULL);
-        snprintf(fname, n, "%s/sequencesStart_%d.dat", outdir, i);
+        snprintf(fname, n, "%s/start_%d.dat", outdir, i);
 
         FILE *out = fopen(fname, "w");
         if (!out) die("cannot open file", fname);

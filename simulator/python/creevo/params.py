@@ -1,7 +1,7 @@
 """Parameter tables for the simulation runs.
 
-A parameter table is a plain text file with one simulation per line and 12
-whitespace-separated columns (the format used for all runs in the paper):
+A parameter table is a plain text file with one simulation per line and 12 whitespace-separated columns
+(lines starting with ``#`` are comments):
 
     eps  l  par  cmax  mu  index  label  alpha  npop  tsim  fitLevel  nt
 
@@ -16,10 +16,10 @@ whitespace-separated columns (the format used for all runs in the paper):
     npop      population size N
     tsim      maximal simulated time, units of 1/u
     fitLevel  stop at the first time fitness >= fitLevel
-    nt        total number of TFs (1 cognate + nt-1 non-cognate)
+    nt        total number of TFs (1 cognate + nt-1 non-cognate, repressors included)
 
-The line number of a row (1-based) is the random seed of that simulation,
-exactly as in the original SLURM scripts, where the array task id was used.
+The number of a row (1-based, comments not counted) is the random seed of that simulation, so re-running a table reproduces
+the same trajectories.
 """
 import math
 import re
@@ -28,10 +28,9 @@ import numpy as np
 
 COLUMNS = ["eps", "l", "par", "cmax", "mu", "index", "label", "alpha", "npop", "tsim", "fitLevel", "nt"]
 
-# Stopping fitness as a function of the selection strength alpha, copied from the
-# notebooks that generated the paper's parameter tables. It corresponds to a fixed
-# residual expression error: F = exp(-alpha * 0.01) (up to the rounding below), i.e. a
-# mean squared deviation of 0.01 from the target expression at every alpha.
+# Stopping fitness as a function of the selection strength alpha: a fixed residual expression
+# error, F = exp(-alpha * 0.01) (up to the rounding below), i.e. a mean squared deviation of
+# 0.01 from the target expression at every alpha.
 FITLEVEL = {
     0.0001: 0.999999,
     0.0003: 0.999997,
@@ -70,7 +69,7 @@ def fit_level(alpha):
 
 
 def num(text):
-    """'3' -> 3 (int), '1.5' -> 1.5 (float); keeps integers as integers like the original tables."""
+    """'3' -> 3 (int), '1.5' -> 1.5 (float); keeps integers as integers."""
     text = str(text)
     return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
 
@@ -99,15 +98,14 @@ def parse_spec(spec):
 
 
 def make_rows(eps, l, par, cmax, mu, alpha, npop, tsim, nt, replicates=range(100), band=None, fitlevel=None):
-    """Rows of the parameter table in the order of the original notebooks:
-    for cmax: for mu: [for replicate].  Returns (rows, label_rows).
+    """Rows of the parameter table: for cmax: for mu: for replicate.
 
     band = (b, lower, upper) keeps only grid points with
         b*log10(mu) - lower <= log10(cmax) <= b*log10(mu) + upper     ("smart scan")
     which concentrates runs along the ridge of optimal (mu, cmax).
     """
     fl = fit_level(alpha) if fitlevel is None else fitlevel
-    rows, labels = [], []
+    rows = []
     label = 0
     for c in cmax:
         for m in mu:
@@ -117,26 +115,31 @@ def make_rows(eps, l, par, cmax, mu, alpha, npop, tsim, nt, replicates=range(100
                     continue
             for j in replicates:
                 rows.append([eps, l, par, c, m, j, label, alpha, npop, tsim, fl, nt])
-            labels.append([eps, l, par, c, m, label, alpha, npop, tsim, nt])
             label += 1
-    return rows, labels
+    return rows
 
 
-def write_table(path, rows):
+def write_table(path, rows, comments=()):
+    """Write a parameter table; `comments` are put at the top as ``#`` lines."""
     with open(path, "w") as f:
+        for c in comments:
+            f.write(f"# {c}\n")
         for r in rows:
-            for d in r:
-                f.write("%s " % fmt(d))
-            f.write("\n")
+            f.write(" ".join(fmt(d) for d in r) + "\n")
 
 
-def read_row(path, line_number):
-    """Return the row of the 1-based line_number as dict (values as text, like bash's read -a)."""
+def data_lines(path):
+    """Lines of a parameter table without comments and blank lines."""
     with open(path) as f:
-        for i, line in enumerate(f, start=1):
-            if i == line_number:
-                parts = line.split()
-                if len(parts) != len(COLUMNS):
-                    raise ValueError(f"{path}:{i}: expected {len(COLUMNS)} columns ({' '.join(COLUMNS)}), got {len(parts)}")
-                return dict(zip(COLUMNS, parts))
-    raise IndexError(f"{path} has fewer than {line_number} lines")
+        return [line for line in f if line.strip() and not line.lstrip().startswith("#")]
+
+
+def read_row(path, row_number):
+    """Return the row with the 1-based number `row_number` as dict (values as text)."""
+    lines = data_lines(path)
+    if not 1 <= row_number <= len(lines):
+        raise IndexError(f"{path} has {len(lines)} simulations, not {row_number}")
+    parts = lines[row_number - 1].split()
+    if len(parts) != len(COLUMNS):
+        raise ValueError(f"{path}: row {row_number}: expected {len(COLUMNS)} columns ({' '.join(COLUMNS)}), got {len(parts)}")
+    return dict(zip(COLUMNS, parts))

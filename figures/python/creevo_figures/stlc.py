@@ -10,7 +10,7 @@ in the environment where the gene should be ON and not above it in the OFF envir
 and the information that selection has to accumulate is  D(mu) = -log2 P_neutral[works(mu)]  (bits). The probability is estimated
 from random CREs (every base uniform), drawn by the C sampler (`creevo_figures.neutral`); the paper used 1e7 such sequences per
 (n, l, eps) and 300 logarithmically spaced thresholds between min(rho_AGAINST) and max(rho_FOR). `info_curve` repeats that
-calculation; it replaces the pickle files `rhos_rhons_thr_info_R*_L*_l*_n*_eps*_eta1_cmax*.pkl` of the original project.
+calculation.
 """
 import sys
 
@@ -94,32 +94,22 @@ from pathlib import Path
 from creevo import runner
 from .bs import count_mismatches
 from .paths import BUILD_DIR, SRC_DIR
-from creevo.tables import load_recipes, read_label_table
-
-LIMIT_PREFIX = "stlc/"
 
 
-def limit_candidates(eps, l, mu, tol=1e-6):
-    """Label tables of the STLC scans that contain the grid point (eps, l, mu): [(table key, line index, label, mu text)].
-    The seed of a replicate of the original runs is the line number of its simulation in the big table (index of the
-    table line x replicates per grid point + replicate + 1), which is used as `seed_base` by `grid_point`."""
-    out = []
-    for key in load_recipes():
-        if not key.startswith(LIMIT_PREFIX):
-            continue
-        for i, line in enumerate(read_label_table(key)):
-            t = line.split()
-            if abs(float(t[0]) - eps) < 1e-9 and int(t[1]) == l and abs(float(t[2]) / mu - 1) < tol:
-                out.append((key, i, int(t[3]), t[2]))
-    return out
+
+def _label_from_scan(eps, l, mu, n=3, nrepress=0, tol=1e-6):
+    """Label of the grid point (eps, l, mu) in the shipped scan (0 if mu is not on its grid)."""
+    tab = scan_table(eps, l, n, nrepress)
+    hit = np.where(np.abs(tab[:, 2] / mu - 1) < tol)[0]
+    return int(tab[hit[0], -1]) if len(hit) else 0
 
 
 def _start_sequences(l, lx, nt):
     exe = BUILD_DIR / "generate_start_sequences"
     if not exe.exists():
         subprocess.run(["make", "-C", str(SRC_DIR), "tools"], check=True, stdout=sys.stderr)
-    d = cache_path("start_sequences") / f"l{l}_L{lx}_NT{nt}"
-    if not (d / "sequencesStart_499.dat").exists():
+    d = Path(runner.start_dir(l, lx, nt, root=str(cache_path("start_sequences"))))
+    if not (d / "start_499.dat").exists():
         subprocess.run([str(exe), str(l), str(lx), str(nt), str(d), "--count", "500"], check=True, stdout=subprocess.DEVNULL)
     return d
 
@@ -136,12 +126,11 @@ def run_limit_point(eps, l, mu, label, n=3, reps=range(100), seed_base=None, T=8
     nrepress: number of repressors on top of the cognate activator and the n noncognate TFs (1 in the repression scans of the
     SI: TF 0 activator, TF 1 repressor, TFs 2.. noncognate; the executable is compiled with NREP).
     fitlevel < 1: a replicate stops when its fitness reaches fitlevel (the first-hit statistics do not change and it is much
-    faster); fitlevel > 1 runs every replicate until T, as the original STLC runs did (trajectories). `extra` are compile flags
+    faster); fitlevel > 1 runs every replicate until T (trajectories). `extra` are compile flags
     (e.g. -DSAVE_FITNESS_ONLY). Replicate j starts from start sequence j and gets seed seed_base + j.
 
-    Start sequences are drawn with `generate_start_sequences`. The archived start-sequence files of l = 8 were not part of the
-    uploaded material, so a re-run agrees with the paper's numbers statistically (mean log10 time within about one standard error of
-    its 100 replicates), not run by run; the simulator itself is identical (checked trajectory by trajectory against the original binary)."""
+    Start sequences are drawn with `generate_start_sequences`; the replicates are new samples of the process, so they agree with the
+    shipped scan statistically (mean log10 time within about one standard error of its 100 replicates), not run by run."""
     reps = list(reps)
     nt = n + 1 + nrepress
     seed_base = label * 1000 + 1 if seed_base is None else seed_base
@@ -165,7 +154,7 @@ def first_hit_times(run_dir, reps, thr=0.99):
     """log10(first time fitness > thr, + 1e-5) per replicate that got there, and (replicate, line index of that first hit)."""
     logt, first = [], []
     for j in reps:
-        r = np.loadtxt(Path(run_dir) / "fitness" / f"out_fitness{j}.dat")
+        r = np.loadtxt(Path(run_dir) / "fitness" / f"fitness_{j}.dat")
         r = r[None] if r.ndim == 1 else r
         g = np.where(r[:, 1] > thr)[0]
         if len(g):
@@ -177,7 +166,7 @@ def first_hit_times(run_dir, reps, thr=0.99):
 def _mismatches_first_hit(run_dir, first, dtype=np.int8):
     out = []
     for j, ii in first:
-        with open(Path(run_dir) / "sequences" / f"out_sequence{j}.dat") as f:
+        with open(Path(run_dir) / "sequences" / f"sequence_{j}.dat") as f:
             tok = f.readlines()[ii].split()
         out.append(np.array([count_mismatches(tok[k], tok[-1]) for k in range(len(tok) - 1)], dtype=dtype))
     return np.array(out)
@@ -196,11 +185,10 @@ def grid_point(eps, l, mu, label=None, n=3, nrep=100, thr=0.99, T=80, cmax=0.1, 
     and, when `ntraj > 0`, fitness trajectories of the first `ntraj` replicates run until T:
       traj_t, traj_f, traj_ptr   concatenated times / fitness values and the start index of every trajectory
       traj_hit             True where the trajectory exceeded thr
-    `label` identifies the grid point in the processed scan tables (default: looked up in the label tables, else 0).
+    `label` identifies the grid point in the shipped scan (default: looked up there by mu, else 0); it sets the random seeds.
     """
     if label is None:
-        c = limit_candidates(eps, l, mu)
-        label = c[0][2] if c else 0
+        label = _label_from_scan(eps, l, mu, n, nrepress)
     key = (eps, l, round(mu, 12), n, nrep, thr, T, cmax, ntraj, seed_base) + ((nrepress,) if nrepress else ())
     tag = hashlib.md5(repr(key).encode()).hexdigest()[:10]
     cache = cache_path("stlc") / f"point_n{n}{f'_r{nrepress}' if nrepress else ''}_eps{eps:g}_l{l}_label{label}_{tag}.npz"
@@ -218,7 +206,7 @@ def grid_point(eps, l, mu, label=None, n=3, nrep=100, thr=0.99, T=80, cmax=0.1, 
                                  jobs=jobs, run_tag="traj", extra="-DSAVE_FITNESS_ONLY", nrepress=nrepress)
         t, f, ptr, hit = [], [], [0], []
         for j in rr:
-            r = np.loadtxt(Path(rd) / "fitness" / f"out_fitness{j}.dat")
+            r = np.loadtxt(Path(rd) / "fitness" / f"fitness_{j}.dat")
             r = r[None] if r.ndim == 1 else r
             t.append(r[:, 0]); f.append(r[:, 1]); ptr.append(ptr[-1] + len(r)); hit.append(bool((r[:, 1] > thr).any()))
         out.update(traj_t=np.concatenate(t), traj_f=np.concatenate(f), traj_ptr=np.array(ptr), traj_hit=np.array(hit))
@@ -246,36 +234,29 @@ def mean_fitness_curve(p, bins=None):
 def optimum_row(eps, l, n=3, scan=None):
     """Row (eps, l, mu, logt, std, rate, std, sample size, success rate, label) of the fastest grid point of the shipped scan."""
     from . import paths
-    scan = scan or (paths.plotting_data("stlc") +
-                    "to_1e-5_limit_data_eps_l_mu_scaled_log_times_std_log_rates_std_sample_size_success_rate_label_2env_L256_"
-                    "eps1.522.53_xtalkingTFs3_alpha1_delta1e7_with_l7.dat")
+    scan = scan or (paths.data_dir("stlc") + "rate_stlc_Npop100_eps1.5-3_noncog3_alpha1_delta1e7_NS100_l6-12.dat")
     d = np.loadtxt(scan)
     m = d[(d[:, 0] == eps) & (d[:, 1] == l)]
     return m[np.argmin(m[:, 3])]
 
 
 def scan_table(eps, l, n=3, nrepress=0):
-    """Rows of the shipped scan table (to_1e-5_limit_data_*) for one (eps, l); n = 3 noncognate TFs or 0 (control without crosstalk).
+    """Rows of the shipped scan table (rate_stlc_*) for one (eps, l); n = 3 noncognate TFs or 0 (control without crosstalk).
     With nrepress = 1 the scans of the SI with one repressor (eps = 3, l = 8, n = 2 or 3 noncognate TFs).
     Columns: eps, l, mu, log10 time, std, log10 rate, std, sample size, success rate, label."""
     from . import paths
     if nrepress:
         if (eps, l, nrepress) != (3, 8, 1) or n not in (2, 3):
             raise ValueError("shipped repression scans: eps = 3, l = 8, one repressor, n = 2 or 3 noncognate TFs")
-        d = np.loadtxt(paths.plotting_data("repression_stlc") +
-                       "to_1e-5_limit_data_eps_l_mu_scaled_log_times_std_log_rates_std_sample_size_success_rate_label_2env_L256_"
-                       f"eps3_repr1_xtalkingTFs{n}_alpha1_delta1e7_NS100_only_l8.dat")
+        d = np.loadtxt(paths.data_dir("repression_stlc") + f"rate_stlc_Npop100_eps3_repr1_noncog{n}_alpha1_delta1e7_NS100_l8.dat")
         return d[(d[:, 0] == eps) & (d[:, 1] == l)]
-    f = paths.plotting_data("stlc")
+    f = paths.data_dir("stlc")
     if n == 3 and (eps, l) == (3, 8):
-        f += ("to_1e-5_limit_data_eps_l_mu_scaled_log_times_std_log_rates_std_sample_size_success_rate_label_2env_L256_"
-              "eps3_xtalkingTFs3_alpha1_delta1e7_NS1000_only_l8.dat")
+        f += "rate_stlc_Npop100_eps3_noncog3_alpha1_delta1e7_NS1000_l8.dat"
     elif n == 3:
-        f += ("to_1e-5_limit_data_eps_l_mu_scaled_log_times_std_log_rates_std_sample_size_success_rate_label_2env_L256_"
-              "eps1.522.53_xtalkingTFs3_alpha1_delta1e7_with_l7.dat")
+        f += "rate_stlc_Npop100_eps1.5-3_noncog3_alpha1_delta1e7_NS100_l6-12.dat"
     elif n == 0:
-        f += ("to_1e-5_limit_data_eps_l_mu_scaled_log_times_std_log_rates_std_sample_size_success_rate_label_2env_L256_"
-              "eps3_xtalkingTFs0_alpha1_delta1e7.dat")
+        f += "rate_stlc_Npop100_eps3_noncog0_alpha1_delta1e7_NS100_l8.dat"
     d = np.loadtxt(f)
     return d[(d[:, 0] == eps) & (d[:, 1] == l)]
 

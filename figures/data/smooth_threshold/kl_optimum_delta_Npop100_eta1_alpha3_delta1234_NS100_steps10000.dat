@@ -1,0 +1,21 @@
+# CRE_evo: Mismatch information of the evolved CREs at the optimum, for several delta.
+# parameters:
+#   model = activation
+#   homodimer = no
+#   Npop = 100
+#   n_repressors = 0
+#   alpha = 3
+#   delta = 1, 2, 3, 4 (column delta)
+#   NS = 100
+#   L = 256
+#   fitness_threshold = 0.97   (a replicate reaches it when its fitness first exceeds it)
+# columns: delta n_noncognate eps l eta cmax mu KL_cognate KL_noncognate n_reached success_rate label
+#   KL_cognate: mismatch information of the evolved CREs for the cognate TF: Kullback-Leibler divergence (bits) per window between the mismatch distribution of the evolved CREs and that of random sequence; times 256 - l + 1 for the whole CRE
+#   KL_noncognate: the same for one noncognate TF
+#   n_reached: number of replicates that reached the threshold within the simulated time
+#   success_rate: n_reached / NS
+#   label: index of the grid point
+1 8 3.0 12.0 1.0 621016.9418915616 5.383125225570768 0.09219440054546707 0.006676416590257004 100.0 1.0 714.0 
+2 8 3.0 12.0 1.0 67233.57536499335 2.6136135878164604 0.06846576215801123 0.001998204172751784 100.0 1.0 500.0 
+3 8 3.0 12.0 1.0 38566.20421163472 1.5599240300749868 0.04480447361169206 0.002189724586848003 100.0 1.0 349.0 
+4 8 3.0 12.0 1.0 38566.20421163472 1.144512893701238 0.027094069014479975 0.002501039708537489 100.0 1.0 368.0 

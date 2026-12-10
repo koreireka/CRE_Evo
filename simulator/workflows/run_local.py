@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run (a range of) the simulations of a parameter table on this machine, in parallel.
 
-  workflows/run_local.py --params tables/smooth_l6.dat --tasks 1-500 -j 8 --model activation --delta 4
+  workflows/run_local.py --params tables/smooth_l6.dat --tasks 1-500 -j 8 --model activation --delta 4 --build
 
 --tasks accepts a range (1-500), a single line (17) or 'all'. Finished runs are skipped
 with --skip-existing, so an interrupted scan can simply be started again.
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_task import add_run_arguments, kwargs_from  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
+from creevo.params import data_lines  # noqa: E402
 from creevo.runner import run_task  # noqa: E402
 
 
@@ -35,7 +36,7 @@ def main():
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     a = ap.parse_args()
 
-    n_lines = sum(1 for _ in open(a.params))
+    n_lines = len(data_lines(a.params))
     if a.tasks == "all":
         tasks = range(1, n_lines + 1)
     elif "-" in a.tasks:

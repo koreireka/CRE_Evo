@@ -1,7 +1,7 @@
 # Index of the figure notebooks: what each one draws, which data it reads, what it computes itself, and how long a first run takes.
-# Read by `python run_figures.py --list`; the same information, with the paper's panels, is in README.md and docs/figure_map.md.
+# Read by `python run_figures.py --list`; the same information, with the paper's panels, is in README.md.
 #
-# data:      folders of figures/data/plotting_data/ that the notebook reads (shipped, processed results)
+# data:      folders of figures/data/ that the notebook reads (shipped, processed results)
 # computes:  what the notebook recomputes with the C programs of simulator/ (results are cached in figures/cache/)
 #              resimulate  - re-runs grid points of the simulator (100 replicates each; --quick defaults use fewer where noted)
 #              sampler     - draws random CREs with simulator/src/tools/neutral_sampler (statistics of random sequences)
@@ -41,7 +41,7 @@ main:
     data: [smooth_threshold]
     computes: [resimulate]
     time: seconds once the optima are cached; first run ~2 min per slow optimum
-    note: re-runs the optimum of eight smooth-threshold scans (bit for bit, except a few; see simulator/docs/verification.md)
+    note: re-runs the optimum of eight smooth-threshold scans (new samples of the same process)
   - id: fig05
     notebook: notebooks/main/fig05_information.ipynb
     figures: ["5"]
@@ -57,7 +57,7 @@ main:
     data: [cooperativity, smooth_threshold]
     computes: [resimulate]
     time: ~2 min on a first run (measured with an empty cache), seconds once cached
-    note: synergy (eta = 3) and homodimer (Ec = -4, approximate model) optima re-run bit for bit
+    note: re-runs the optima of the synergy (eta = 3) and homodimer (Ec = -4, approximate model) scans
 
 si:
   - id: figS01
@@ -74,7 +74,7 @@ si:
     title: Control without crosstalk in the STLC limit
     data: [stlc]
     computes: [resimulate]
-    time: ~1 min
+    time: ~6 min
   - id: figS03
     notebook: notebooks/si/figS03_stlc_eps_l_scan.ipynb
     figures: ["S3"]
@@ -163,7 +163,7 @@ si_text:
     data: [smooth_threshold]
     computes: [resimulate, sampler]
     time: seconds once cached; first run re-simulates eight optima and draws 10^7 random CREs
-    note: some optima reproduce statistically (the notebook prints which)
+    note: re-runs the optima of the eight (l, delta) scans
   - id: si_text_repression
     notebook: notebooks/si/si_text_repression.ipynb
     figures: ["F12", "F13"]

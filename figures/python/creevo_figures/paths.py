@@ -1,11 +1,10 @@
 """Where things live in the checkout (so that notebooks never contain absolute paths).
 
-figures/data/plotting_data/<project>/   processed results that the notebooks load (shipped)
+figures/data/<project>/                 processed scans and tables that the notebooks load (shipped)
 figures/cache/                          things the notebooks compute once (re-simulated optima, random-CRE samples, ...; ignored by git)
 figures/output/<notebook>/              the figures the notebooks write (ignored by git)
 
-<project> is one of smooth_threshold, stlc, cooperativity, repression_smooth, repression_stlc (see figures/data/README.md for the
-names these folders had in the original project).
+<project> is one of smooth_threshold, stlc, cooperativity, repression_smooth, repression_stlc (see figures/data/README.md).
 """
 import os
 from pathlib import Path
@@ -17,19 +16,19 @@ from creevo.paths import BUILD_DIR, SIMULATOR_DIR, SRC_DIR  # noqa: F401  (re-ex
 _ROOT = os.environ.get("CREEVO_ROOT")
 FIGURES_DIR = Path(_ROOT) / "figures" if _ROOT else Path(__file__).resolve().parents[2]
 
-PLOTTING_DATA = FIGURES_DIR / "data" / "plotting_data"
+DATA_DIR = FIGURES_DIR / "data"
 CACHE_DIR = FIGURES_DIR / "cache"
 OUTPUT_DIR = FIGURES_DIR / "output"
 
 
-def plotting_data(project):
+def data_dir(project):
     """Folder with the processed results of one project, as a string ending in '/'.
 
     `project` is one of smooth_threshold, cooperativity, stlc, repression_smooth, repression_stlc.
     """
-    p = PLOTTING_DATA / project
+    p = DATA_DIR / project
     if not p.is_dir():
-        raise FileNotFoundError(f"{p} not found; known projects: " + ", ".join(sorted(q.name for q in PLOTTING_DATA.iterdir())))
+        raise FileNotFoundError(f"{p} not found; known projects: " + ", ".join(sorted(q.name for q in DATA_DIR.iterdir() if q.is_dir())))
     return str(p) + "/"
 
 

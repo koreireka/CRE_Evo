@@ -9,11 +9,5 @@ SIMULATOR_DIR = Path(_ROOT) / "simulator" if _ROOT else Path(__file__).resolve()
 
 SRC_DIR = SIMULATOR_DIR / "src"            # C code and Makefile
 BUILD_DIR = SRC_DIR / "build"              # executables (ignored by git)
-DATA_DIR = SIMULATOR_DIR / "data"          # label tables and recipes
-INPUT_TABLES = DATA_DIR / "input_tables"
-RECIPES = DATA_DIR / "table_recipes.json"
-
-
-def input_tables(project):
-    """Label tables of one project folder (smooth_threshold, stlc, cooperativity, repression_smooth)."""
-    return INPUT_TABLES / project
+RUNS_DIR = SIMULATOR_DIR / "runs"          # raw simulation output (ignored by git)
+START_DIR = SIMULATOR_DIR / "start"        # start sequences (ignored by git)

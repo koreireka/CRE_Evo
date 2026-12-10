@@ -101,13 +101,13 @@ def calc_markersize_verts(desired_extent, original_scan_extent, original_nx, ori
     return marker_size, verts, [xmin - dx / 2, xmax + dx / 2, ymin - dy / 2, ymax + dy / 2]
 
 
-# Columns of the processed scan tables  to_1e-5_*.dat  (one row per (cmax, mu) grid point)
+# Columns of the processed scan tables  rate_*.dat  (one row per (cmax, mu) grid point)
 SCAN_COLUMNS = ["eps", "l", "par", "cmax", "mu", "log_time", "log_time_std", "log_rate", "log_rate_std",
                 "sample_size", "success_rate", "label"]
 
 
 def optimum(scan):
-    """Grid point with the fastest adaptation: (row index, row). `scan` = array loaded from a to_1e-5_* file."""
+    """Grid point with the fastest adaptation: (row index, row). `scan` = array loaded from a rate_* file."""
     idx = int(np.nanargmax(scan[:, 7]))
     return idx, scan[idx]
 

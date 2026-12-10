@@ -6,9 +6,12 @@ __pycache__/
 .ipynb_checkpoints/
 *.pyc
 *.egg-info/
-simulator/data_out/
-simulator/inputs/
+# what the simulator workflows write
+simulator/start/
 simulator/tables/
+simulator/runs/
+simulator/scans/
+simulator/out/
 # what the notebooks write / compute (regenerated on demand)
 figures/output/
 figures/cache/
