@@ -62,8 +62,10 @@ is found. LaTeX is *not* required: without it the notebooks use matplotlib's own
 S9 and S10 share their data and one notebook, as do S4/S5 and S6/S7. F2 (fitness-level information, weighted vs substitution distribution and bin dependence) has no
 notebook yet; F10 (D_fit for different δ) is in `si/si_text_delta`.
 
-Notebooks with simulations have a configuration block (`FULL`, `NREP`, `NTRAJ`, ...): the default is a quick version (fewer replicates);
+Notebooks with simulations have a configuration block (`FULL`, `NS`, `NTRAJ`, ...): the default is a quick version (fewer replicates);
 `FULL = True` uses the replicate numbers of the paper (3-5 times more simulations).
+
+Naming: `NS`, `NS_B`, ... (`ns=` in the functions) is a number of **replicates**, as in `NS100` of the data file names; `nrep` is the number of **repressors**, as `NREP` in the simulator.
 
 ### Run times
 
@@ -77,7 +79,7 @@ Measured with the quick defaults on two (shared) cores and an empty `cache/`; af
 | S3 | about 2 minutes after Fig. 3 (shared cache); about 20 minutes from scratch (1e7 random CREs, several (n, ℓ, ε)) |
 | Fig. 1, Fig. 2 | about 15-30 minutes (STLC trajectories, 300 evolved CREs per threshold; Fig. 2 shares results with Fig. 1) |
 | Fig. 3 (information over n = 1..19 and over (ε, ℓ)) | about 25 minutes |
-| `si_text_stlc` | the F5 panel re-simulates 12 grid points of the sharp-threshold scan with 20 replicates each (`NREP_GRID`); the slow grid points (small μ) take 10 minutes or more each, so allow a few hours, results are cached; the other panels take minutes |
+| `si_text_stlc` | the F5 panel re-simulates 12 grid points of the sharp-threshold scan with 20 replicates each (`NS_GRID`); the slow grid points (small μ) take 10 minutes or more each, so allow a few hours, results are cached; the other panels take minutes |
 | `figS01` | needs the selection statistics first (see above) |
 
 ## Three levels of reproduction

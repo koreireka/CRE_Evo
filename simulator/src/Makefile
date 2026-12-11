@@ -1,7 +1,8 @@
 # Build the evolution simulator and the start-sequence generator.
 #
 #   make MODEL=activation   LC=8  NT=4            # STLC / smooth / synergy models
-#   make MODEL=activation   LC=6  NT=10 NREP=1    # with one repressor (TF 1)
+#   make MODEL=activation   LC=6  NT=10 NREP=1    # NT includes the repressors: TF 1 is a repressor
+#   make MODEL=activation   LC=6  NT=11 NREP=3    # k repressors (TFs 1..k), the other NT-1-k TFs are noncognate activators
 #   make MODEL=dimer_approx LC=12 NT=9            # homo-/heterodimer, approximate binding
 #   make MODEL=dimer_full   LC=12 NT=9            # homo-/heterodimer, full partition function
 #   make tools                                    # start-sequence generator, random-CRE sampler

@@ -3,90 +3,308 @@
 Everything needed to run the evolution simulations of the paper and to turn their output into tables: the C simulator, parameter tables with
 launchers for a workstation or a SLURM cluster, and the post-processing. It does not depend on the `figures/` part of the repository.
 
-A simulation evolves **one cis-regulatory element (CRE)** under selection for a target gene-expression pattern (ON in one environment, OFF in
-the other) and records the fitness, expression and sequence at every fixed mutation. One *replicate* is one run; a *grid point* of a parameter
-scan is 100 replicates with the same parameters, different random start sequences and seeds. The model is described in `src/README.md`.
-
 ```
 simulator/
-  src/               the C program (one source for all model variants) and two helper programs         src/README.md
+  src/               the C program (one source for all model variants) and two helper programs    src/README.md
   workflows/         make_param_table.py, run_local.py, run_task.py, slurm_array.sbatch, compare_scan.py
   python/creevo/     the Python package behind workflows/: params, scans, runner, organize, paths
-  tests/             smoke_test.sh (10 s)
+  tests/             smoke_test.sh (about 10 s)
 ```
 
-Needs `make`, a C compiler (gcc or clang) and Python with numpy. `pip install -e .` (from `simulator/`) installs the package `creevo`; the scripts
-in `workflows/` also find it by themselves when run from the checkout. Everything below is run from `simulator/`. The folders `start/`, `tables/`,
-`runs/` and `scans/` that the commands create are ignored by git.
+Contents: [1 What is simulated](#1-what-is-simulated) · [2 Setup](#2-setup) · [3 Quick start: one replicate](#3-quick-start-one-replicate) ·
+[4 Running a scan](#4-running-a-scan) · [5 Re-running a shipped scan](#5-re-running-a-shipped-scan) · [6 Tests](#6-tests)
 
-## Quick start: one replicate
+## 1. What is simulated
+
+A simulation evolves **one cis-regulatory element (CRE)** that has to switch a gene ON in one environment and OFF in the other. It records the
+fitness, the expression and the sequence every time a mutation fixes. One run is a **replicate**; a **grid point** of a scan is 100 replicates with
+the same parameters but different random start sequences and seeds.
+
+### 1.1 The objects
+
+* **CRE**: a random sequence of `L` = 256 letters (A, C, G, T). It is the only thing that mutates.
+* **Transcription factors (TFs)**: `NT` TFs, each with a fixed motif of `ℓ` letters (motifs never mutate). Their roles:
+
+  | TF | role | how many |
+  |---|---|---|
+  | 0 | **cognate activator**, the TF the CRE should respond to | 1 |
+  | 1 … k | **repressors** (optional, `NREP = k`): bound like any TF, but their input counts negative | k = 0, 1, 2, … |
+  | k+1 … NT−1 | **noncognate activators** ("crosstalk"): they bind the CRE by chance and activate | n = 0, 1, 2, … |
+
+  The numbers k and n are **independent**: repressors are added to the noncognate activators, they do not replace them. A model can have both (k = 1 repressor and
+  n = 8 noncognate activators, as in the shipped repression scans), only noncognate activators (k = 0, the models without repression), or only repressors (n = 0).
+  In total `NT = 1 + k + n`. The scan files give `n_noncognate` (= n) and `n_repressors` (= k) separately in their headers.
+* **Two environments**, OFF and ON. In ON the cognate TF is at concentration `c_max` and all other TFs at `c_min = c_max · 10^-R`; in OFF it is the
+  other way round. The target expression is 0 in OFF and 1 in ON.
+
+### 1.2 Parameters
+
+| symbol | meaning | set | typical |
+|---|---|---|---|
+| `L` (`LX`) | CRE length | build | 256 |
+| `ℓ` (`LC`) | motif length | build | 6-12 |
+| `NT`, `NREP` | number of TFs (all kinds), number of repressors among them | build | `NT = 9`, `NREP = 0` |
+| `ε` (`eps`) | energy per mismatch (k_B T) | run | 3 |
+| `c_max`, `R` | concentration of the high-concentration TFs, `log10(c_max / c_min)` | run | scanned, 2 |
+| `μ` (`mu`) | threshold of the expression function | run | scanned |
+| `δ` (`delta`) | steepness of the expression function | run | 4 (smooth), 1e7 (sharp) |
+| `η` or `E_c` (`PAR`) | synergy exponent (activation models) or dimer interaction energy (dimer models) | run | `η = 1` |
+| `α` (`alpha`) | selection strength | run | 1 |
+| `N` (`Npop`) | population size | run | 100 |
+| `fitLevel`, `T` | stop when the fitness first reaches `fitLevel`, or at time `T` | run | 0.99 for `α = 1`, `T` large |
+
+"Build" parameters are fixed when the program is compiled (they set array sizes), "run" parameters are command-line arguments.
+
+### 1.3 From sequence to fitness
+
+For a CRE `x` and given concentrations `c_j` (those of the environment):
+
+1. **Binding.** Slide a window of `ℓ` letters along the CRE. A window with `k` mismatches to the motif of TF `j` is occupied with probability
+   `occ = c_j / (c_j + exp(ε·k))`.
+2. **Regulatory input of a TF.** Sum over all windows and raise to the power `η`: `ρ_j = (Σ_windows occ)^η`. For `η = 1` the TFs act independently; `η > 1` is
+   synergy between the TFs. Repressors (TFs 1…k) enter the next step with the sign flipped: `ρ_j → −ρ_j`.
+3. **Expression.** `g = 1 / (1 + exp(−δ · (Σ_j ρ_j − μ)))`, evaluated once in each environment: `g_OFF`, `g_ON`. `δ = 1e7` is the
+   sharp-threshold limit, `δ = 4` the smooth threshold of the main text.
+4. **Fitness.** `F = exp( −α/2 · [ (g_ON − 1)² + g_OFF² ] )`. It is 1 for perfect switching (ON → 1, OFF → 0).
+
+Steps 1-3 are the genotype-phenotype map (paper Eqs. 1, 2, 9), implemented in `src/include/gpmap_activation.h`. The dimer models replace step 1 (section 1.5).
+
+### 1.4 Evolution
+
+Weak-mutation dynamics (one mutation at a time), simulated with the Gillespie algorithm. Time is in units of `1/u`, where `u` is the mutation rate per base pair per generation.
+
+1. Start from a random CRE and compute `F`.
+2. Draw the waiting time to the next proposed mutation (exponential, with rate parameter `N · L`). Propose a point mutation: a uniformly chosen position gets a
+   uniformly chosen different letter.
+3. Compute the fitness `F'` of the mutant and `s = (F' − F) / F`.
+4. The mutation **fixes** with Kimura's probability `(1 − exp(−2s)) / (1 − exp(−2Ns))` (`1/N` for `s = 0`); otherwise it is undone.
+   When it fixes, one line is written to every output file (time, fitness, expression, sequence, `N·s`).
+5. Repeat from 2 until the time `T` is reached or the fitness first reaches `fitLevel` (set `fitLevel > 1` to always run to `T`).
+
+`fitLevel` is chosen so that the replicates have adapted well (`0.99` for `α = 1`; `creevo.params.fit_level(α)`).
+
+### 1.5 Model variants
+
+All variants share steps 1.3-1.4. They differ in the binding model and in what is built and passed to the program:
+
+| variant | build (`make -C src ...`) | `PAR` | start sequences | notes |
+|---|---|---|---|---|
+| sharp threshold (STLC when `c_max` is also small) | `MODEL=activation` | `η=1` | default | `δ = 1e7` |
+| smooth threshold | `MODEL=activation` | `η=1` | default | `δ = 4` |
+| synergy | `MODEL=activation` | `η > 1` | default | |
+| **k repressors** | `MODEL=activation NREP=k NT=1+k+n` | `η` | default | TFs `1…k` are repressors (`--nrep k` for the launchers); k = 0, 1, 2, … |
+| dimers, approximate | `MODEL=dimer_approx` | `E_c` | `--homodimer` for homodimers | motif of `ℓ` letters = two half-sites; `occ = c² / (c² + exp(ε·m + E_c))`; `ℓ` even |
+| dimers, full partition function | `MODEL=dimer_full` | `E_c` | `--homodimer` for homodimers | the half-sites with `k1`, `k2` mismatches enter the partition function separately (formula in `src/README.md`) |
+
+Repressors exist in the `activation` model only. Their concentrations are those of the noncognate activators: high in OFF and low in ON, so a repressor lowers
+the expression in OFF, where the cognate activator is absent and the noncognate activators add their crosstalk.
+The compile switches and exact binding formulas are in `src/README.md`.
+
+### 1.6 The measured quantity
+
+The **adaptation time** of a replicate is the time at which `F` first reaches `fitLevel`; the **adaptation rate** of the paper is `−log10` of it, averaged over
+the replicates of a grid point. Mean and standard deviation per grid point are what the scan files in `../figures/data/` hold.
+
+## 2. Setup
+
+Needs `make`, a C compiler (gcc or clang) and Python 3 with numpy. `pip install -e .` (from `simulator/`) installs the package `creevo`; the scripts in `workflows/`
+also find it by themselves when run from the checkout. Everything below is run from `simulator/`. The folders `start/`, `tables/`, `runs/` and `scans/` that the
+commands create are ignored by git.
+
+## 3. Quick start: one replicate
 
 ```bash
-make -C src MODEL=activation LC=6 NT=9      # monomer binding, motif length 6, NT = 1 cognate + 8 noncognate TFs
+make -C src MODEL=activation LC=6 NT=9      # monomer binding, motif length 6, NT = 9 = 1 cognate + 8 noncognate TFs
 make -C src tools                           # start-sequence generator and random-sequence sampler
 
 src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9 --count 3        # 3 random start CREs (l, CRE length, NT)
-# the optimum of the smooth-threshold map of Fig. 5: eps = 3, mu = 1.41, cmax = 3.22
+# parameters near the optimum of the smooth-threshold scan with l = 6: eps = 3, mu = 1.41, cmax = 3.22
 src/build/creevo_activation_l6_L256_NT9  100 1 100 4 3 1.41 1 3.22 2 0.99 0 1  out start/l6_L256_NT9
 ```
 
-The arguments are `T alpha Npop delta eps mu eta cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`). The run takes about a second and
+The arguments are `T alpha Npop delta eps mu PAR cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`). The run takes about a second and
 stops at the first time the fitness reaches 0.99. `out/fitness/fitness_0.dat` holds time and fitness at every fixation, `out/expression/` the expression in the
 two environments, `out/sequences/` the sequences; `out/params.txt` lists the parameters and the file formats.
 
-## Running a scan
-
-A scan is a **parameter table** with one row per simulation (12 columns, see `python/creevo/params.py`; the row number is the random seed). One grid
-point is 100 rows with the same `label` and different `index` (the replicate, which selects the start sequence).
+With repressors, e.g. two of them and 8 noncognate activators (`NT = 1 + 2 + 8 = 11`):
 
 ```bash
-src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9                  # 100 start sequences (the launcher's default folder)
-workflows/make_param_table.py --out tables/smooth_l6.dat --eps 3 --l 6 --par 1 --nt 9 --alpha 1 --npop 100 --tsim 100 \
-    --mu logspace:-0.3:1:30 --cmax logspace:-1.5:1.75:35                      # 30 x 35 grid, 100 replicates
-workflows/run_local.py --params tables/smooth_l6.dat --model activation --delta 4 --build -j 8 --skip-existing     # this machine
-sbatch --array=1-$(grep -vc '^#' tables/smooth_l6.dat)%500 workflows/slurm_array.sbatch \
-    --params tables/smooth_l6.dat --model activation --delta 4                                                  # or a SLURM cluster
-python -m creevo.organize --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/smooth_l6.dat --delta 4 --out scans/smooth_l6.dat
+make -C src MODEL=activation LC=6 NT=11 NREP=2          # -> src/build/creevo_activation_l6_L256_NT11_rep2
+src/build/generate_start_sequences 6 256 11 start/l6_L256_NT11
 ```
 
-`--band b,lower,upper` of `make_param_table.py` restricts a scan to a band around the ridge of optimal parameters (the "smart scans" of the paper). The runs go to
-`runs/<run>/eps<EPS>_l<L>_label<LABEL>/` (`--run-name` changes `<run>`), and `creevo.organize` turns them into a **scan file**: one row per grid point
-(`eps l par cmax mu`, mean and std of log10 of the first-hit time, of the rate, number of replicates that got there, fraction, label) with a header that records the
-parameters of the scan. That is the format of the shipped data in `../figures/data/`.
+## 4. Running a scan
 
-| model | `--model` / build | `--par` is | notes |
-|---|---|---|---|
-| sharp threshold (`--delta 1e7`), smooth (`--delta 4`), synergy | `activation` | eta | |
-| ... with a repressor | `activation`, `NREP=1` | eta | TF 1 acts as repressor; `--nrep 1` for the launcher |
-| homodimer, approximate binding | `dimer_approx` | ec | start sequences with `--homodimer`; `--homodimer` for the launcher |
-| heterodimer; Ec scans with the full partition function | `dimer_full` | ec | hetero: start sequences without `--homodimer` |
+A **scan** runs the simulation on a grid of (`c_max`, `μ`) values with all other parameters fixed and condenses the runs into one number per grid point, the mean adaptation
+rate. On a grid point we typically run 100 replicates. These landscapes are what the scan figures of the paper show. A scan has three steps, each with its own script; the output of one step is the input of the next:
 
-Optional outputs: `EXTRA="-DSAVE_RHO"` (regulatory input), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION` (see `src/README.md`); pass the same
-string with `--extra` so that the launcher finds the executable. The stopping fitness depends on alpha (`creevo.params.fit_level`); `make_param_table.py --fitlevel 2` runs every
-replicate to `tsim`.
+```
+workflows/make_param_table.py        ->  tables/<name>.dat            parameter table: one row = one simulation
+workflows/run_local.py  (or slurm_array.sbatch)
+                                     ->  runs/<run>/eps.._l.._label../   raw output of every simulation
+workflows/collect_scan.py            ->  scans/<name>.dat             scan file: one row = one grid point (the format of ../figures/data/)
+```
 
-## Re-running a shipped scan
+The folders `tables/`, `runs/`, `scans/` and `start/` are created when needed and ignored by git.
 
-A scan file carries its own parameters, so it also defines the grid of a re-run: `make_param_table.py --from-scan` reads the grid points and the parameters
-(model, alpha, N, number of TFs, ...) from the file's header and writes the table, and prints the command that runs it:
+### 4.1 Preparation (once per model and motif length)
 
 ```bash
-workflows/make_param_table.py --from-scan ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat --out tables/smooth_l6.dat
+make -C src MODEL=activation LC=6 NT=9                          # the program for this model (the launcher can also build it: --build)
+make -C src tools                                               # the start-sequence generator
+src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9    # 100 start sequences; arguments: l, CRE length, NT, output folder
+```
+
+Each start-sequence file `start_<j>.dat` holds a random CRE and random motifs for the `NT` TFs. The replicate with index `j` of **every** grid point starts from
+`start_<j>.dat`, so the grid points of a scan share the same 100 start sequences and differ in their random seeds. The launchers look for the folder
+`start/l<l>_L<L>_NT<NT>` by themselves.
+
+### 4.2 A first scan in five seconds
+
+To see what every step produces, run a 2 × 2 grid (two values of `c_max`, two of `μ`) with 4 replicates per grid point:
+
+```bash
+src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9 --count 4
+workflows/make_param_table.py --out tables/tiny.dat --eps 3 --l 6 --par 1 --nt 9 --alpha 1 --npop 100 --tsim 20 \
+    --cmax list:2,3.2 --mu list:1.2,1.41 --replicates 0:4
+#   tables/tiny.dat: 16 simulations = 4 grid points x 4 replicates
+workflows/run_local.py --params tables/tiny.dat --model activation --delta 4 -j 2
+#   16/16 finished (16 run, 0 skipped, 0 failed)
+workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/tiny.dat --delta 4 --out scans/tiny.dat
+#   4 grid points -> scans/tiny.dat
+```
+
+`scans/tiny.dat` starts with a header that records the parameters and explains the columns, followed by one row per grid point
+(`eps l eta cmax mu`, then mean and standard deviation of the log10 time and of the log10 rate, `n_reached`, `success_rate`, `label`):
+
+```
+3 6 1 2   1.2  -0.4000441486 0.2885860258  0.4000441486 0.2885860258  4 1 0
+3 6 1 2   1.41 -0.2044555038 0.3534401106  0.2044555038 0.3534401106  4 1 1
+3 6 1 3.2 1.2  -0.4461746655 0.1263008197  0.4461746655 0.1263008197  4 1 2
+3 6 1 3.2 1.41 -0.5627903985 0.1921099478  0.5627903985 0.1921099478  4 1 3
+```
+
+(The seeds are fixed by the table, so a Linux/glibc machine gives the same numbers.) The best of the four grid points, `c_max = 3.2`, `μ = 1.41`, adapts in
+`10^-0.56` ≈ 0.27 time units on average (time unit: `1/u`, `u` = mutation rate per base pair).
+
+### 4.3 What each step does
+
+**Step 1: the parameter table** (`make_param_table.py`). A plain-text file; input for a scan; `#` lines are comments; every other line is one simulation with 12 columns:
+
+| column | meaning |
+|---|---|
+| `eps l par cmax mu` | the parameters of the run (`par` is `η` for the activation models, `E_c` for the dimer models) |
+| `index` | replicate number `j`: selects the start sequence `start_<j>.dat` and numbers the output files |
+| `label` | indexes the grid points (0, 1, 2, ...). The rows with the same `label` form one grid point |
+| `alpha npop` | selection strength `α`, population size `N` |
+| `tsim` | longest simulated time (units of `1/u`). A run that has not reached `fitLevel` by then counts as *not adapted* |
+| `fitLevel` | stopping fitness (0.99 for `α = 1`, `--fitlevel` overrides it) |
+| `nt` | total number of TFs, `NT` |
+
+The **row number** (counting data lines only, from 1) is the random seed of the simulation. Running the same table on the same platform therefore gives the same
+trajectories, and no two simulations of a scan share a seed. The grid is given as `logspace:START:STOP:NUM` (exponents, like `numpy.logspace`),
+`linspace:START:STOP:NUM`, `list:a,b,c` or a single number. `--band b,lower,upper` keeps only the grid points with
+`b·log10(μ) − lower ≤ log10(c_max) ≤ b·log10(μ) + upper`, a band around the ridge of optimal parameters (the "smart scans" of the paper); it saves most of
+the cost, because grid points far from the ridge are by far the slowest. Choose `--tsim` large enough that the relevant grid points finish.
+
+**Step 2: running** (`run_local.py` or `slurm_array.sbatch`). Both call `run_task.py`, which runs row `--task` of the table.
+
+* On one machine: `workflows/run_local.py --params <table> --model activation --delta 4 -j 8` runs the rows in parallel. `--tasks 1-500` runs only some rows,
+  `--skip-existing` skips finished runs (an interrupted scan simply starts again), `--build` compiles the program if it is missing and `--dry-run` only prints the commands.
+* On a SLURM cluster: the array task id is the row number, so the whole table is one array job (resources are set at the top of `slurm_array.sbatch`):
+
+  ```bash
+  mkdir -p logs
+  sbatch --array=1-$(grep -vc '^#' tables/smooth_l6.dat)%500 workflows/slurm_array.sbatch \
+      --params tables/smooth_l6.dat --model activation --delta 4        # %500: at most 500 tasks at a time
+  ```
+
+The output of each simulation goes to `runs/<run>/eps<EPS>_l<L>_label<LABEL>/` (`<run>` is built from the parameters, e.g. `Npop100_eta1_noncog8_alpha1_delta4`;
+`--run-name` changes it):
+
+```
+eps3_l6_label0/
+  params.txt                     the parameters and the file formats
+  fitness/fitness_<j>.dat        time and fitness at every fixation of replicate j
+  expression/  selection/  sequences/        the other output files (src/README.md)
+```
+
+For orientation: a simulation near the optimum takes about a second (100 replicates of the best grid point of the `ℓ = 6` scan: 22 s on two cores); far from the
+ridge a single simulation can run for minutes to hours until `tsim`.
+
+**Step 3: collecting** (`collect_scan.py`, the same as `python -m creevo.organize`). For every replicate it reads `fitness_<j>.dat` and takes the first time at which
+the fitness exceeds `fitLevel`. Per grid point it writes the mean and the standard deviation over the replicates of `log10(time + 1e-5)` and of the log10 of the
+rate `1/(time + 1e-5)` (`log10_rate_mean`, the adaptation rate of the paper, is minus the former), the number of replicates that adapted before `tsim` (`n_reached`) and their
+fraction (`success_rate`). Replicates that did not adapt are left out of the averages, so check `success_rate` wherever it is below 1. Grid points without any adapted replicate
+are dropped (`--keep-nan` keeps them). The header of the scan file records the model and all parameters; `--delta`, `--model`, `--homodimer` and `--nrep` tell the script what to
+write there, so give the same values as to the launcher.
+
+### 4.4 The model variants
+
+What to change for each variant (the variants are described in section 1.5; `NT = 1 + k + n`):
+
+| variant | start sequences | `make_param_table.py` | `run_local.py` / `slurm_array.sbatch` | `collect_scan.py` |
+|---|---|---|---|---|
+| sharp threshold | as above | `--par 1` (η) | `--delta 1e7` | `--delta 1e7` |
+| smooth threshold, synergy | as above | `--par η` | `--delta 4` | `--delta 4` |
+| **k repressors**, n noncognate activators | `generate_start_sequences ℓ 256 NT ...` with `NT = 1+k+n` | `--nt NT` | `--nrep k` | `--nrep k` |
+| dimers, approximate | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_approx` (`--homodimer`) | `--model dimer_approx` (`--homodimer`) |
+| dimers, full | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_full` (`--homodimer`) | `--model dimer_full` (`--homodimer`) |
+
+For example, the smooth-threshold scan with one repressor and 8 noncognate activators (shipped in `../figures/data/repression_smooth/`) uses `--nt 10` for the table, `--nrep 1` for the
+launcher and for `collect_scan.py`, and start sequences for `NT = 10`.
+
+Optional outputs are switched on at compile time, `make -C src ... EXTRA="-DSAVE_RHO"` (regulatory input of every TF), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION`
+(`src/README.md`); give the same string as `--extra` to the launcher so that it finds the program. `make_param_table.py --fitlevel 2` runs every replicate to `tsim`
+instead of stopping at `fitLevel`.
+
+## 5. Re-running a shipped scan
+
+Every scan file in `../figures/data/` records its own parameters, so it can be re-run without any other information. This checks that your build reproduces our numbers, and it
+lets you extend or modify a scan. The chain is the one of section 4, with `--from-scan` instead of a grid:
+
+```bash
+SCAN=../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat
+
+make -C src MODEL=activation LC=6 NT=9 && make -C src tools     # model, l and NT are in the header of the scan file
 src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9
-workflows/run_local.py --params tables/smooth_l6.dat --model activation --delta 4 --build -j 8      # (the printed command)
-python -m creevo.organize --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/smooth_l6.dat --delta 4 --out scans/smooth_l6.dat
-python workflows/compare_scan.py scans/smooth_l6.dat ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat
+workflows/make_param_table.py --from-scan $SCAN --points best --out tables/best_l6.dat   # prints the command that runs the table
+workflows/run_local.py --params tables/best_l6.dat --model activation --delta 4 -j 4
+workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table tables/best_l6.dat --delta 4 --out scans/best_l6.dat
+workflows/compare_scan.py scans/best_l6.dat $SCAN
 ```
 
-A scan has hundreds of grid points (hours on a cluster, 100 replicates each); a single grid point takes about 2 minutes. The re-run is a **new sample of the same
-stochastic process** (new start sequences and seeds), so it agrees with the shipped scan **statistically**: `compare_scan.py` lists the z-scores of the differences of the
-mean log10 time per grid point (expected for two independent samples: mean about 0, rms about 1). The time limit per grid point is chosen from the shipped mean
-first-hit time (`--tsim auto`).
+`--from-scan` reads the parameters (model, `α`, `N`, `NT`, numbers of noncognate TFs and repressors, ...) from the header and the grid points (`eps l par cmax mu label`) from the rows.
+`--points` selects which grid points to re-run: `all` (default; hundreds of grid points, a cluster job), `best` (the grid point with the highest rate) or labels such as
+`12,40-45`. `--tsim auto` (the default here) gives every grid point the time limit `max(100, 10^(mean + 4·std))` of its shipped first-hit time.
 
-## Tests
+**What "reproduced" means.** The re-run is a new sample of the same stochastic process: new start sequences, new seeds. It cannot give the same numbers as the shipped scan, only
+numbers that agree within sampling error. `compare_scan.py` matches the grid points by `label` and reports, for the mean log10 time, the difference divided by its standard error
+(`z`, the standard error combines both samples of 100 replicates). For two samples of the same process the `z` values scatter around 0 with rms 1. Re-running the 12 best
+grid points of the scan above gives
+
+```
+12 grid points in scans/top12.dat, 374 in .../rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat, 12 in common
+mean difference of the log10 time: 0.0244   max |difference|: 0.0869
+z-scores: mean 0.51, rms 0.95, |z| > 3 in 0 of 12 grid points
+```
+
+Two remarks on reading this. First, the shipped optimum is the maximum of 374 noisy estimates, so a re-run of the best grid points comes out slightly *slower* on average (positive `z`
+mean; the single best point, label 310, came out at `z` = 2.2 in our test): the shipped value is the lucky one. Compare many grid points, not only the best. Second, a problem shows up as several
+`|z| > 3`, or as a `z` mean far from 0 (for example a wrong `NT` or `--delta`, or the wrong start-sequence folder).
+
+## 6. Tests
 
 ```bash
-tests/smoke_test.sh     # builds every model, a seed gives the same output twice, table -> runs -> scan file -> table from a scan (10 s)
+tests/smoke_test.sh        # about 10 s, works in a temporary folder and prints "all good"
 ```
 
-On other platforms than Linux/glibc `rand()`, `drand48()`, `exp()` and `pow()` differ: the trajectories of a seed differ, the statistics do not.
+The test checks that the plumbing works, not the science:
+
+* every model variant compiles (monomer, one and three repressors, approximate and full dimers, optional outputs), and the monomer and the k = 3 models run;
+* the same seed gives byte-identical output files, and with `k` repressors the regulatory input of TFs `1..k` is negative and the others' positive;
+* the whole chain parameter table -> runs -> scan file works on a 2 × 2 grid, the scan header records the right parameters, and a table made `--from-scan` from that scan
+  matches the table it came from (also with `--points best`).
+
+That the simulator reproduces the published results is checked by section 5 (`compare_scan.py`). On platforms other than Linux/glibc `rand()`, `drand48()`, `exp()` and `pow()` differ:
+the trajectories of a seed differ, the statistics do not.

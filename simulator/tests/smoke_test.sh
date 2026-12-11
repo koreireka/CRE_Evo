@@ -20,6 +20,7 @@ for args in "MODEL=activation LC=6 NT=9" "MODEL=activation LC=6 NT=10 NREP=1" \
   make -s -C "$SRC" $args
 done
 make -s -C "$SRC" MODEL=activation LC=6 NT=9 EXTRA="-DSAVE_FITNESS_ONLY"
+make -s -C "$SRC" MODEL=activation LC=6 NT=11 NREP=3 EXTRA="-DSAVE_RHO"
 ls "$SRC"/build/creevo_* >/dev/null
 
 echo "same seed -> same output"
@@ -32,6 +33,17 @@ done
 for f in fitness/fitness_0.dat expression/expression_0.dat selection/selection_0.dat sequences/sequence_0.dat params.txt; do
   cmp "$TMP/a/$f" "$TMP/b/$f"
 done
+
+echo "k repressors: TFs 1..k have a negative regulatory input, the others a positive one"
+"$SRC/build/generate_start_sequences" 6 256 11 "$TMP/start11" --count 1
+"$SRC/build/creevo_activation_l6_L256_NT11_rep3_SAVE_RHO" 5 1 100 4 3 1.41 1 3.2 2 2 0 7 "$TMP/rep" "$TMP/start11"
+grep -q "^NREP.3" "$TMP/rep/params.txt"
+python3 - "$TMP/rep/rho/rho_0.dat" <<'PY'
+import sys
+import numpy as np
+r = np.loadtxt(sys.argv[1], ndmin=2)[:, 1:].reshape(-1, 2, 11)      # (events, environment, TF)
+assert (r[:, :, 0] >= 0).all() and (r[:, :, 1:4] <= 0).all() and (r[:, :, 4:] >= 0).all() and (r[:, :, 1:4] < 0).any()
+PY
 
 echo "parameter table, runs, scan file"
 python3 "$SIM/workflows/make_param_table.py" --out "$TMP/table.dat" --eps 3 --l 6 --par 1 --nt 9 --alpha 1 --npop 100 --tsim 20 \

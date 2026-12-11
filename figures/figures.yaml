@@ -148,7 +148,7 @@ si_text:
     data: [smooth_threshold, stlc]
     computes: [sampler, resimulate]
     time: panels F1-F4 minutes; the F5 heat map re-simulates 12 grid points of the sharp-threshold scan - allow a few hours (cached)
-    note: the F5 panel uses NREP_GRID = 20 replicates per grid point unless FULL = True
+    note: the F5 panel uses NS_GRID = 20 replicates per grid point unless FULL = True
   - id: si_text_smooth
     notebook: notebooks/si/si_text_smooth.ipynb
     figures: ["F6", "F7"]

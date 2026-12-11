@@ -110,12 +110,12 @@ int main(int argc, char *argv[])
         fprintf(p,
                 "# parameters shared by all replicates in this folder (replicate i: files <name>_<i>.dat)\n"
                 "model\t%s\nT\t%g\nalpha\t%g\nNpop\t%g\ndelta\t%g\neps\t%g\nmu\t%g\n%s\t%g\n"
-                "R\t%g\ncmin\t%.15g\ncmax\t%.15g\nl\t%d\nNT\t%d\nNE\t%d\nLX\t%d\n"
+                "R\t%g\ncmin\t%.15g\ncmax\t%.15g\nl\t%d\nNT\t%d\nNREP\t%d\nNE\t%d\nLX\t%d\n"
                 "# fitness/     time, fitness (start and every fixation)\n"
                 "# expression/  time, g(OFF), g(ON)\n"
                 "# selection/   time, N*s of the fixed mutation\n"
                 "# sequences/   the NT motifs, then the CRE, as strings of digits 0-3 (start and every fixation)\n",
-                MODEL_NAME, T, alpha, Npop, d0, epsilon, offset, PAR_NAME, par, R, cmin, cmax, LC, NT, NE, LX);
+                MODEL_NAME, T, alpha, Npop, d0, epsilon, offset, PAR_NAME, par, R, cmin, cmax, LC, NT, NREP, NE, LX);
         fclose(p);
         free(f0);
     }

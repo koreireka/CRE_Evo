@@ -121,14 +121,14 @@ def consistent(logt, row, n_sigma=4.0, std_tol=0.4):
 
 
 def reproduce_grid_point(scan, label=None, project=None, jobs=None, verbose=True, run_tag="optimum", fitlevel=None, tsim=None,
-                         extra_flags="", nreps=None):
+                         extra_flags="", ns=None):
     """Re-run the replicates of one grid point of a scan from new start sequences and check them against the shipped scan row.
 
     label=None takes the optimum (highest adaptation rate) of the scan. The parameters come from the scan header; the cmax, mu, eps, l, par of
     the grid point from its row. The maximal simulated time is `tsim` (default: 4 standard deviations above the shipped mean first-hit time,
     at least 100). `fitlevel` replaces the stopping fitness of the runs (fitlevel > 1 runs every replicate until tsim; the first-hit times
     that are checked against the shipped row do not change), `extra_flags` are added to the compile flags (e.g. "-DSAVE_FITNESS_ONLY"),
-    `nreps` simulates only the first nreps replicates (cheaper, then no check).
+    `ns` simulates only the first `ns` replicates (cheaper, then no check).
 
     Returns dict(run_dir, log_times, first, row, info, project, path); `first` lists (replicate, line index of the first fitness > threshold),
     `run_dir` holds the raw output. Raises RuntimeError when the new sample is not consistent with the shipped row."""
@@ -138,7 +138,7 @@ def reproduce_grid_point(scan, label=None, project=None, jobs=None, verbose=True
     data = np.loadtxt(path, ndmin=2)
     row = data[int(np.nanargmax(data[:, 7]))] if label is None else data[data[:, LABEL] == label][0]
     lab = int(row[LABEL])
-    ns = nreps or info["ns"]
+    n_run = ns or info["ns"]
     thr = fit_level(info["alpha"])
     T = auto_tsim(row[LOGT], row[LOGT_STD]) if tsim is None else tsim
     seqdir = _ensure_start_sequences(info["l"], info["L"], info["NT"], info["homodimer"])
@@ -148,11 +148,11 @@ def reproduce_grid_point(scan, label=None, project=None, jobs=None, verbose=True
                          thr if fitlevel is None else fitlevel, info["NT"]] for j in range(info["ns"])],
                 [f"re-run of grid point {lab} of {path.name}"])
     tag = f"{run_tag}_{path.stem[-60:]}" + (f"_{extra_flags.replace('-D', '').strip().replace(' ', '_')}" if extra_flags.strip() else "") \
-        + (f"_first{nreps}reps" if nreps else "")
+        + (f"_first{ns}reps" if ns else "")
     if verbose:
-        print(f"[{run_tag}] {path.name[-70:]}: label {lab}, {ns} runs", file=sys.stderr)
+        print(f"[{run_tag}] {path.name[-70:]}: label {lab}, {n_run} runs", file=sys.stderr)
     cmds, run_dir = [], None
-    for j in range(ns):
+    for j in range(n_run):
         cmd, run_dir = runner.task_command(str(table), j + 1, info["model"], info["delta"], R=2, lx=info["L"], nrep=info["nrep"],
                                            extra=extra_flags.strip(), seqdir=str(seqdir), outroot=str(cache_path("runs")), run_name=tag,
                                            homodimer=info["homodimer"], seed_offset=1000 * lab, auto_build=True)
@@ -160,8 +160,8 @@ def reproduce_grid_point(scan, label=None, project=None, jobs=None, verbose=True
     with ProcessPoolExecutor(jobs) as ex:
         list(ex.map(_run_one, cmds))
     run_dir = Path(run_dir)
-    logt, first = _log_times(run_dir, ns, thr)
-    if not nreps and not consistent(logt, row):
+    logt, first = _log_times(run_dir, n_run, thr)
+    if not ns and not consistent(logt, row):
         shutil.rmtree(run_dir.parent, ignore_errors=True)
         raise RuntimeError(f"re-run of grid point {lab} of {path.name} is not consistent with the shipped row: log10 time "
                            f"{logt.mean():.4f} (shipped {row[LOGT]:.4f}), std {logt.std():.4f} (shipped {row[LOGT_STD]:.4f}), "
@@ -197,17 +197,17 @@ def optimum_mismatches(scan, project=None, jobs=None, refresh=False, verbose=Tru
                          l=info["l"], par=info["par"], log_times=r["log_times"], model=info["model"], info=info, fitness=fit)
 
 
-def grid_mismatches(scan, label, project=None, jobs=None, verbose=False, refresh=False, nreps=None):
+def grid_mismatches(scan, label, project=None, jobs=None, verbose=False, refresh=False, ns=None):
     """Mismatch statistics of the evolved CREs at one grid point (`label`) of a scan, not only at its optimum.
 
     Returns an int array (replicates that reached the fitness threshold, 1 + n TFs, windows) and caches it in figures/cache/bs/.
-    `nreps`: simulate only the first `nreps` of the grid point's replicates (e.g. 20 instead of 100): 5 times cheaper, the statistics
+    `ns`: simulate only the first `ns` of the grid point's replicates (e.g. 20 instead of 100): 5 times cheaper, the statistics
     are those of a smaller sample."""
     path = _resolve_scan(scan, project)
-    cache = _cache_name(path).with_name("grid__" + _cache_name(path).stem + f"__label{int(label)}" + (f"__first{nreps}" if nreps else "") + ".npz")
+    cache = _cache_name(path).with_name("grid__" + _cache_name(path).stem + f"__label{int(label)}" + (f"__first{ns}" if ns else "") + ".npz")
     if cache.exists() and not refresh:
         return np.load(cache)["mismatches"].astype(int)
-    r = reproduce_grid_point(path, label, project, jobs, verbose, run_tag="grid", nreps=nreps)
+    r = reproduce_grid_point(path, label, project, jobs, verbose, run_tag="grid", ns=ns)
     mm = _mismatches_at_first_hit(r["run_dir"], r["first"], r["info"]["model"].startswith("dimer"))
     shutil.rmtree(Path(r["run_dir"]).parent, ignore_errors=True)
     np.savez_compressed(cache, mismatches=mm)

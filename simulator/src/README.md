@@ -3,57 +3,53 @@
 Commands in this file are run from `simulator/` (the folder above this one); executables are built into `src/build/`.
 
 One C program (`sim/creevo.c`) evolves **one cis-regulatory element (CRE)** under selection for a target gene-expression pattern and
-writes the trajectory. A *replicate* is one run; a *grid point* of a parameter scan is 100 replicates with the same parameters but different
-start sequences and seeds. The model is chosen when the program is compiled, everything else on the command line.
+writes the trajectory. The model itself (objects, parameters, genotype-phenotype map, fitness, evolution, variants) is described in
+`../README.md`, section 1; this file is the reference for the code. The model variant, the motif length and the numbers of TFs are chosen when the program is
+compiled, everything else on the command line.
 
 ```
 simulator/src/
-  Makefile                  builds build/creevo_<model>_l<l>_L256_NT<n+1>[...]
-  sim/creevo.c         main(): reads the command line, sets the two environments, calls evolve()
+  Makefile                      builds build/creevo_<model>_l<l>_L256_NT<NT>[_rep<k>][_<extra switches>]
+  sim/creevo.c                  main(): reads the command line, sets the two environments, calls evolve()
   include/
-    common.h            global state (CRE, motifs, input table), file helpers, output writers
-    gpmap_activation.h      genotype-phenotype map: monomers, synergy (eta), repressor      (MODEL=activation)
-    gpmap_dimer.h           genotype-phenotype map: homo-/heterodimers                      (MODEL=dimer_approx, dimer_full)
-    evolve.h                fitness, mutation proposal, fixation probability, Gillespie loop
+    common.h                    global state (CRE, motifs, input table), file helpers, output writers
+    gpmap_activation.h          genotype-phenotype map: monomers, synergy (eta), k repressors   (MODEL=activation)
+    gpmap_dimer.h               genotype-phenotype map: homo-/heterodimers                      (MODEL=dimer_approx, dimer_full)
+    evolve.h                    fitness, mutation proposal, fixation probability, Gillespie loop
   tools/
-    generate_start_sequences.c   draws the random start CREs and TF motifs that the replicates start from
-    neutral_sampler.c            random-sequence statistics for the analysis (not part of the evolution)
+    generate_start_sequences.c  draws the random start CREs and TF motifs that the replicates start from
+    neutral_sampler.c           random-sequence statistics for the analysis (not part of the evolution)
 ```
 
-## What is simulated
+## Where the model is in the code
 
-**State.** One CRE `X` of `LX` = 256 letters (A, C, G, T stored as 0-3) and `NT` TF motifs of `LC` letters. TF 0 is the cognate TF (activator),
-TFs 1..NT-1 are non-cognate TFs ("crosstalk"; with `NREP = k` TFs 1..k are repressors instead). Only the CRE mutates; the motifs are fixed.
+| part of the model (`../README.md`, section 1) | code |
+|---|---|
+| CRE, motifs, the two environments (`cmax` in ON for TF 0, `cmin = cmax * 10^-R` for the others, the other way round in OFF) | `sim/creevo.c` (`input_table[TF][environment]`), `include/common.h` |
+| binding, regulatory input `rho_j`, expression `g` (steps 1-3) | `include/gpmap_activation.h` (`MODEL=activation`; repressors = TFs `1..NREP` with `rho *= -1`), `include/gpmap_dimer.h` (`dimer_approx`, `dimer_full`) |
+| fitness `F = exp(-alpha/2 * [(g_ON - 1)^2 + g_OFF^2])` | `fitness()` in `include/evolve.h` |
+| mutation proposal, Kimura fixation, Gillespie loop, stopping rule | `evolve()` in `include/evolve.h` |
 
-**Environments** (exactly two). In the ON environment the cognate TF has concentration `cmax` and every other TF `cmin = cmax * 10^-R`;
-in OFF it is the other way round. Target expression: 1 in ON, 0 in OFF.
+Dimer binding (`gpmap_dimer.h`): the motif of `LC` letters is two half-sites of `LC/2` letters, both bound by a TF molecule, with an additional energy `Ec` (< 0 favours the dimer).
+`dimer_approx`: `occ = c^2 / (c^2 + exp(eps*k + Ec))` with `k` the total number of mismatches (valid for `|Ec| << mu - eps`). `dimer_full`: with `k1`, `k2` the mismatches of the
+two half-sites, `occ = c^2 / (c^2 + exp(eps*(k1+k2) + Ec) + c*exp(eps*k1 + Ec) + c*exp(eps*k2 + Ec))`. Homo- or heterodimer is decided by the start-sequence file, not by the program:
+for a homodimer the second half of every motif is a copy of the first (motifs never mutate, so this stays so).
 
-**Genotype-phenotype map** (`gpmap_activation.h`, paper Eqs. 1-2, 9). For every window of `LC` letters of the CRE the number of
-mismatches `k` to the motif of TF `j` gives the occupancy `c_j / (c_j + exp(eps*k))`. The regulatory input of TF `j` is the sum over
-windows, raised to the power `eta` (`eta = 1`: no cooperativity; `eta > 1`: synergy). The expression is
-`g = 1 / (1 + exp(-delta * (sum_j rho_j - mu)))`, with repressors entering with a minus sign. `delta = 1e7` is the sharp-threshold limit,
-`delta = 4` the smooth threshold of the main text. Dimer models (`gpmap_dimer.h`): occupancy `c^2 / (c^2 + exp(eps*k + Ec))` (`dimer_approx`)
-or the full partition function with half-site mismatches (`dimer_full`); homo- vs heterodimer is decided by the start-sequence file.
-
-**Fitness** `F = exp(-alpha/2 * [(g_ON - 1)^2 + g_OFF^2])`.
-
-**Evolution** (`evolve.h`, weak-mutation regime, Gillespie algorithm). Point mutations are proposed at rate `Npop * LX` (time is in units of
-`1/u`, `u` = mutation rate per bp): position uniform, new letter uniform among the other three. A proposal with
-`s = (F' - F)/F` fixes with Kimura's probability `(1 - exp(-2s)) / (1 - exp(-2 Npop s))` (`1/Npop` for `s = 0`); otherwise it is undone.
-The run stops at time `T` or at the first time `F >= fitLevel`, whichever comes first (`fitLevel > 1`: run to `T`).
-Random numbers: `rand()` for the proposals, `drand48()` for waiting times and fixation, both seeded with `seed`.
+Random numbers: `rand()` for the proposals (position, new letter), `drand48()` for waiting times and fixation, both seeded with `seed`.
 
 ## Building
 
 ```
-make -C src MODEL=activation   LC=8  NT=4                 # NT = 1 cognate + n non-cognate TFs
-make -C src MODEL=activation   LC=6  NT=10 NREP=1         # one repressor (TF 1)
+make -C src MODEL=activation   LC=8  NT=4                 # NT = all TFs = 1 cognate + n noncognate activators
+make -C src MODEL=activation   LC=6  NT=10 NREP=1         # one repressor (TF 1) + 8 noncognate activators
+make -C src MODEL=activation   LC=6  NT=11 NREP=3         # k = 3 repressors (TFs 1..3) + 7 noncognate activators
 make -C src MODEL=dimer_approx LC=12 NT=9                 # homo-/heterodimer, approximate binding (LC even)
 make -C src MODEL=dimer_full   LC=12 NT=9                 # full dimer partition function
 make -C src tools                                         # start-sequence generator, random-sequence sampler
 ```
 
-`LX` (default 256) and `NE` (2, the only value implemented) can also be set. Optional extras go into `EXTRA="-D..."` and appear in the
+`NREP = k` (default 0) makes TFs `1..k` repressors; the remaining `n = NT - 1 - k` TFs stay noncognate activators, so `NT = 1 + k + n` and k and n can be chosen independently (any `0 <= k <= NT-1`; activation model only). `LX` (default 256) and `NE` (2, the only value
+implemented) can also be set. Optional extras go into `EXTRA="-D..."` and appear in the
 file name of the binary:
 
 | switch | effect |
@@ -114,7 +110,7 @@ About a minute per 10^7 CREs on two cores. It is part of the analysis, not of th
 ## Running many replicates
 
 Parameter tables (one row = one replicate, the row number is the seed) and the launchers for a workstation or a SLURM array are in
-`../workflows/` (see `../README.md`); the raw output of a scan is turned into a processed scan file by `python -m creevo.organize`.
+`../workflows/` (see `../README.md`); the raw output of a scan is turned into a processed scan file by `workflows/collect_scan.py`.
 
 ## Reproducibility
 

@@ -17,7 +17,7 @@ everything a figure needs from it is either shipped as a small table or regenera
 
 ## The model in one paragraph
 
-A cis-regulatory element (CRE, L = 256 bp) is bound by one cognate TF (motif length ℓ) and *n* noncognate TFs (optionally one repressor) with
+A cis-regulatory element (CRE, L = 256 bp) is bound by one cognate TF (motif length ℓ), *n* noncognate TFs and optionally *k* repressors, with
 mismatch energy ε per mismatch. Two environments: in ON the cognate TF is at concentration c_max and the noncognate TFs at c_min = c_max·10^-R,
 in OFF the other way round. The total occupancy ρ̂ is turned into expression by a sigmoid threshold of steepness δ at μ (δ → ∞: the
 sharp-threshold limit, STLC when also c_max ≪ 1); fitness is exp(−α/2 [(1−g_ON)² + g_OFF²]). Populations of size N evolve by weak-mutation

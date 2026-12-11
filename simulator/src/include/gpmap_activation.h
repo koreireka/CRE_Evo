@@ -12,7 +12,7 @@
  *   - the sharp-threshold / small-concentration (STLC) limit: delta = 1e7, small cmax
  *   - smooth activation:                                      delta = 4
  *   - synergy:                                                eta = 3
- *   - a repressor (NREP = 1): TF 1 enters the sum with a negative sign
+ *   - k repressors (NREP = k):                                TFs 1..k enter the sum with a negative sign
  *
  * The final argument of run_network()/calc_rho() is eta.
  */
