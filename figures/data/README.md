@@ -68,7 +68,7 @@ meaning of each column:
 ## Re-running a scan
 
 The header holds everything needed to start the same scan again: `simulator/workflows/make_param_table.py --from-scan <file>` writes the parameter table of its grid points, the
-simulator runs it, `python -m creevo.organize` makes a new scan file in this format, and `simulator/workflows/compare_scan.py` compares the two (`simulator/README.md`, "Re-running a
+simulator runs it, `simulator/workflows/collect_scan.py` makes a new scan file in this format, and `simulator/workflows/compare_scan.py` compares the two (`simulator/README.md`, "Re-running a
 shipped scan"). A new run uses new random start sequences and seeds, so it agrees with these files statistically, not run by run.
 
 ## Not shipped

@@ -75,8 +75,8 @@ def num(text):
 
 
 def fmt(x):
-    """Text form used in the tables (shortest round-trip representation)."""
-    if isinstance(x, (int, np.integer)):
+    """Text form used in the tables (shortest round-trip representation; whole numbers without a decimal point)."""
+    if isinstance(x, (int, np.integer)) or float(x).is_integer():
         return str(int(x))
     return repr(float(x))
 

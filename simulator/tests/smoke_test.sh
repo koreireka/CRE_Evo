@@ -51,7 +51,7 @@ python3 "$SIM/workflows/make_param_table.py" --out "$TMP/table.dat" --eps 3 --l 
 mkdir -p "$TMP/starts" && "$SRC/build/generate_start_sequences" 6 256 9 "$TMP/starts/l6_L256_NT9" --count 4
 python3 "$SIM/workflows/run_local.py" --params "$TMP/table.dat" --model activation --delta 4 --start-root "$TMP/starts" \
         --outroot "$TMP/runs" -j 2
-python3 -m creevo.organize --runs "$TMP"/runs/Npop100_eta1_noncog8_alpha1_delta4 --table "$TMP/table.dat" --delta 4 --out "$TMP/scan.dat"
+"$SIM/workflows/collect_scan.py" --runs "$TMP"/runs/Npop100_eta1_noncog8_alpha1_delta4 --table "$TMP/table.dat" --delta 4 --out "$TMP/scan.dat"
 
 python3 - "$TMP/scan.dat" <<'PY'
 import sys
@@ -68,6 +68,8 @@ PY
 echo "table from a scan"
 python3 "$SIM/workflows/make_param_table.py" --from-scan "$TMP/scan.dat" --out "$TMP/table2.dat" --replicates 0:3 > "$TMP/table2.log"
 head -1 "$TMP/table2.log"
+python3 "$SIM/workflows/make_param_table.py" --from-scan "$TMP/scan.dat" --points best --out "$TMP/table3.dat" --replicates 0:2 >/dev/null
+test "$(grep -vc '^#' "$TMP/table3.dat")" = 2
 python3 - "$TMP/table.dat" "$TMP/table2.dat" <<'PY'
 import sys
 from creevo.params import read_row

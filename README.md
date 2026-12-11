@@ -41,7 +41,7 @@ python figures/run_figures.py --list && python figures/run_figures.py fig04
 ```
 simulator/
   src/               C simulator (one source for all models, compile switches in src/Makefile) and helper programs (src/tools/)
-  workflows/         parameter tables, local / SLURM launcher, comparison of a re-run with a shipped scan
+  workflows/         parameter tables, local / SLURM launcher, collecting runs into scan files, comparison with a shipped scan
   python/creevo/     Python package of the simulator part: params, scans, runner, organize
   tests/             smoke test
 figures/
@@ -72,4 +72,5 @@ optima agree within the error bars of the paper's figures. Every shipped scan fi
 for re-running it (`simulator/README.md`, "Re-running a shipped scan"); the notebooks check each re-simulated optimum against its shipped row.
 
 ## Licence and citation
-Please cite the paper (CITATION.cff). The code is released under the MIT licence (LICENSE); the data and figures under CC BY 4.0 (LICENSE-DATA.md).
+
+Please cite the paper (`CITATION.cff`). The code is released under the MIT licence (`LICENSE`); the data and figures under CC BY 4.0 (`LICENSE-DATA.md`).

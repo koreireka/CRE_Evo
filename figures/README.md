@@ -94,7 +94,7 @@ Measured with the quick defaults on two (shared) cores and an empty `cache/`; af
      `simulator/src/tools/neutral_sampler.c`; 10⁶-10⁸ random CREs, a minute per 10⁷ on two cores). Every random CRE gets its own random TF motifs, as in the
      simulations; a single fixed motif set biases rare-event statistics.
 3. **Full scans from scratch**: `../simulator/README.md` ("Running a scan", "Re-running a shipped scan": parameter table → `run_local.py` / SLURM array →
-   `python -m creevo.organize` → a scan file in the format of `data/`). A full scan is a cluster job (grid points × 100 replicates; a slow smooth-threshold grid point
+   `workflows/collect_scan.py` → a scan file in the format of `data/`). A full scan is a cluster job (grid points × 100 replicates; a slow smooth-threshold grid point
    takes about 2 minutes on 2 cores, and there are hundreds of grid points per scan).
 
 ## Selection strength (Fig. S1) and information tables

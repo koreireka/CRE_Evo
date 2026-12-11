@@ -39,9 +39,10 @@ def task_command(params, task, model, delta, R=2, lx=256, nrep=0, extra="", bina
     parname = "eta" if model == "activation" else "ec"
 
     outroot = outroot or str(RUNS_DIR)
-    run = run_name.format(LX=lx, NT=nt, NTX=ntx, PARNAME=parname, PAR=row["par"], ALPHA=row["alpha"], D0=delta,
-                          NPOP=row["npop"], R=R, CMAX=row["cmax"], EPS=row["eps"], LC=lc)
-    outdir = os.path.join(outroot, run, f"eps{row['eps']}_l{lc}_label{row['label']}")
+    g = lambda key: f"{float(row[key]):g}"          # "3", "3.0" and "3.00" are the same number: one folder name
+    run = run_name.format(LX=lx, NT=nt, NTX=ntx, PARNAME=parname, PAR=g("par"), ALPHA=g("alpha"), D0=delta,
+                          NPOP=row["npop"], R=R, CMAX=g("cmax"), EPS=g("eps"), LC=lc)
+    outdir = os.path.join(outroot, run, f"eps{g('eps')}_l{lc}_label{row['label']}")
 
     if seqdir is None:
         seqdir = start_dir(lc, lx, nt, homodimer, start_root)

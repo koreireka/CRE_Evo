@@ -18,6 +18,7 @@ replicate j is start_j.dat.
   workflows/make_param_table.py --from-scan ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat \
       --out tables/smooth_l6.dat
 
+--points best re-runs only the grid point with the highest adaptation rate; --points 309-311 the grid points with these labels (default: all).
 --tsim auto (default in this mode) gives every grid point a maximal time of 4 standard deviations above its mean first-hit time
 (at least 100). The command that runs the table is printed.
 """
@@ -44,6 +45,8 @@ def main():
     ap.add_argument("--mu", help="grid spec for the threshold mu")
     ap.add_argument("--cmax", help="grid spec for the maximal concentration")
     ap.add_argument("--replicates", default="0:100")
+    ap.add_argument("--points", default="all",
+                    help="with --from-scan: which grid points to re-run: 'all' (default), 'best' (highest adaptation rate) or labels like '309-311'")
     ap.add_argument("--band", default=None, help="b,lower,upper (smart scan)")
     ap.add_argument("--fitlevel", default=None, help="override the stopping fitness (default: from alpha)")
     a = ap.parse_args()
@@ -52,7 +55,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     if a.from_scan:
         tsim = None if a.tsim in (None, "auto") else float(a.tsim)
-        rows, info = rows_from_scan(a.from_scan, range(r0, r1), tsim)
+        rows, info = rows_from_scan(a.from_scan, range(r0, r1), tsim, a.points)
         comments = [f"creevo parameter table of the scan {os.path.basename(a.from_scan)}", "columns: " + " ".join(COLUMNS)]
         write_table(a.out, rows, comments)
         print(f"{a.out}: {len(rows)} simulations = {len(rows) // (r1 - r0)} grid points x {r1 - r0} replicates")

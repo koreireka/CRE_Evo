@@ -15,6 +15,8 @@ every column, so that a file can be understood, re-simulated or extended without
 """
 import re
 
+import os
+
 import numpy as np
 
 from .params import fit_level
@@ -62,6 +64,7 @@ def format_header(description, params, columns):
 def write_scan(path, rows, params, columns, description="Scan over (cmax, mu): adaptation time and rate, one grid point per row"):
     """Write a scan file: header plus the rows (floats, ``%.10g``)."""
     columns = [("ec" if "ec" in params else "eta") if c == "PAR" else c for c in columns]
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as f:
         f.write(format_header(description, params, columns))
         np.savetxt(f, np.atleast_2d(rows), fmt="%.10g")
@@ -116,13 +119,31 @@ def auto_tsim(log_time_mean, log_time_std, minimum=100.0):
     return max(minimum, float(10 ** (log_time_mean + 4 * log_time_std)))
 
 
-def rows_from_scan(path, replicates=range(100), tsim=None):
-    """Rows of the parameter table (``creevo.params.COLUMNS``) that re-run every grid point of a scan file.
+def select_points(data, col, points="all"):
+    """Rows of a scan table (`col`: column name -> index): ``points`` is "all", "best" (highest adaptation rate) or labels such as "309-311"."""
+    if points in (None, "all"):
+        return data
+    if points == "best":
+        return data[[int(np.nanargmax(data[:, col["log10_rate_mean"]]))]]
+    wanted = set()
+    for part in str(points).split(","):
+        a, _, b = part.partition("-")
+        wanted.update(range(int(a), int(b or a) + 1))
+    keep = np.array([int(r[col["label"]]) in wanted for r in data])
+    if not keep.any():
+        raise ValueError(f"no grid point of the scan has a label in {points!r}")
+    return data[keep]
 
-    The parameters come from the header and the grid points (eps, l, par, cmax, mu, label) from the rows. ``tsim=None`` chooses the maximal
-    simulated time per grid point with `auto_tsim`. Returns (rows, info)."""
+
+def rows_from_scan(path, replicates=range(100), tsim=None, points="all"):
+    """Rows of the parameter table (``creevo.params.COLUMNS``) that re-run the grid points of a scan file.
+
+    The parameters come from the header and the grid points (eps, l, par, cmax, mu, label) from the rows; ``points`` selects them
+    (``select_points``: all, the best one, or some labels). ``tsim=None`` chooses the maximal simulated time per grid point with
+    `auto_tsim`. Returns (rows, info)."""
     info, data = load_scan(path)
     col = {c: i for i, c in enumerate(info["columns"])}
+    data = select_points(data, col, points)
     p, _ = read_header(path)
     cmax_fixed = float(p["cmax"]) if "cmax" in p else None
     par_fixed = info["par"] if info["partype"] in p else 1

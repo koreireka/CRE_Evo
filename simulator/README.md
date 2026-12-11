@@ -6,7 +6,7 @@ launchers for a workstation or a SLURM cluster, and the post-processing. It does
 ```
 simulator/
   src/               the C program (one source for all model variants) and two helper programs    src/README.md
-  workflows/         make_param_table.py, run_local.py, run_task.py, slurm_array.sbatch, compare_scan.py
+  workflows/         make_param_table.py, run_local.py, run_task.py, slurm_array.sbatch, collect_scan.py, compare_scan.py
   python/creevo/     the Python package behind workflows/: params, scans, runner, organize, paths
   tests/             smoke_test.sh (about 10 s)
 ```
@@ -59,10 +59,10 @@ the same parameters but different random start sequences and seeds.
 
 For a CRE `x` and given concentrations `c_j` (those of the environment):
 
-1. **Binding.** Slide a window of `ℓ` letters along the CRE. A window with `k` mismatches to the motif of TF `j` is occupied with probability
-   `occ = c_j / (c_j + exp(ε·k))`.
+1. **Binding.** Slide a window of `ℓ` letters along the CRE. A window with `m` mismatches to the motif of TF `j` is occupied with probability
+   `occ = c_j / (c_j + exp(ε·m))`.
 2. **Regulatory input of a TF.** Sum over all windows and raise to the power `η`: `ρ_j = (Σ_windows occ)^η`. For `η = 1` the TFs act independently; `η > 1` is
-   synergy between the TFs. Repressors (TFs 1…k) enter the next step with the sign flipped: `ρ_j → −ρ_j`.
+   synergy between the binding sites. Repressors (TFs 1…k) enter the next step with the sign flipped: `ρ_j → −ρ_j`.
 3. **Expression.** `g = 1 / (1 + exp(−δ · (Σ_j ρ_j − μ)))`, evaluated once in each environment: `g_OFF`, `g_ON`. `δ = 1e7` is the
    sharp-threshold limit, `δ = 4` the smooth threshold of the main text.
 4. **Fitness.** `F = exp( −α/2 · [ (g_ON − 1)² + g_OFF² ] )`. It is 1 for perfect switching (ON → 1, OFF → 0).
@@ -71,10 +71,10 @@ Steps 1-3 are the genotype-phenotype map (paper Eqs. 1, 2, 9), implemented in `s
 
 ### 1.4 Evolution
 
-Weak-mutation dynamics (one mutation at a time), simulated with the Gillespie algorithm. Time is in units of `1/u`, where `u` is the mutation rate per base pair per generation.
+Weak-mutation dynamics (one mutation at a time), simulated with the Gillespie algorithm. Time is in units of `1/u`, where `u` is the mutation rate per base pair.
 
 1. Start from a random CRE and compute `F`.
-2. Draw the waiting time to the next proposed mutation (exponential, with rate parameter `N · L`). Propose a point mutation: a uniformly chosen position gets a
+2. Draw the waiting time to the next proposed mutation (exponential, total rate `N · L`). Propose a point mutation: a uniformly chosen position gets a
    uniformly chosen different letter.
 3. Compute the fitness `F'` of the mutant and `s = (F' − F) / F`.
 4. The mutation **fixes** with Kimura's probability `(1 − exp(−2s)) / (1 − exp(−2Ns))` (`1/N` for `s = 0`); otherwise it is undone.
@@ -89,8 +89,8 @@ All variants share steps 1.3-1.4. They differ in the binding model and in what i
 
 | variant | build (`make -C src ...`) | `PAR` | start sequences | notes |
 |---|---|---|---|---|
-| sharp threshold (STLC when `c_max` is also small) | `MODEL=activation` | `η=1` | default | `δ = 1e7` |
-| smooth threshold | `MODEL=activation` | `η=1` | default | `δ = 4` |
+| sharp threshold (STLC when `c_max` is also small) | `MODEL=activation` | `η` | default | `δ = 1e7` |
+| smooth threshold | `MODEL=activation` | `η` | default | `δ = 4` |
 | synergy | `MODEL=activation` | `η > 1` | default | |
 | **k repressors** | `MODEL=activation NREP=k NT=1+k+n` | `η` | default | TFs `1…k` are repressors (`--nrep k` for the launchers); k = 0, 1, 2, … |
 | dimers, approximate | `MODEL=dimer_approx` | `E_c` | `--homodimer` for homodimers | motif of `ℓ` letters = two half-sites; `occ = c² / (c² + exp(ε·m + E_c))`; `ℓ` even |
@@ -135,8 +135,8 @@ src/build/generate_start_sequences 6 256 11 start/l6_L256_NT11
 
 ## 4. Running a scan
 
-A **scan** runs the simulation on a grid of (`c_max`, `μ`) values with all other parameters fixed and condenses the runs into one number per grid point, the mean adaptation
-rate. On a grid point we typically run 100 replicates. These landscapes are what the scan figures of the paper show. A scan has three steps, each with its own script; the output of one step is the input of the next:
+A **scan** runs the simulation on a grid of (`c_max`, `μ`) values with all other parameters fixed and condenses the runs into one number per grid point, the adaptation
+rate. These landscapes are what the scan figures of the paper show. A scan has three steps, each with its own script; the output of one step is the input of the next:
 
 ```
 workflows/make_param_table.py        ->  tables/<name>.dat            parameter table: one row = one simulation
@@ -189,13 +189,13 @@ workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table
 
 ### 4.3 What each step does
 
-**Step 1: the parameter table** (`make_param_table.py`). A plain-text file; input for a scan; `#` lines are comments; every other line is one simulation with 12 columns:
+**Step 1: the parameter table** (`make_param_table.py`). A plain-text file; `#` lines are comments; every other line is one simulation with 12 columns:
 
 | column | meaning |
 |---|---|
 | `eps l par cmax mu` | the parameters of the run (`par` is `η` for the activation models, `E_c` for the dimer models) |
 | `index` | replicate number `j`: selects the start sequence `start_<j>.dat` and numbers the output files |
-| `label` | indexes the grid points (0, 1, 2, ...). The rows with the same `label` form one grid point |
+| `label` | number of the grid point (0, 1, 2, ...; `μ` runs fastest). The rows with the same `label` form one grid point |
 | `alpha npop` | selection strength `α`, population size `N` |
 | `tsim` | longest simulated time (units of `1/u`). A run that has not reached `fitLevel` by then counts as *not adapted* |
 | `fitLevel` | stopping fitness (0.99 for `α = 1`, `--fitlevel` overrides it) |
@@ -276,7 +276,7 @@ workflows/compare_scan.py scans/best_l6.dat $SCAN
 
 `--from-scan` reads the parameters (model, `α`, `N`, `NT`, numbers of noncognate TFs and repressors, ...) from the header and the grid points (`eps l par cmax mu label`) from the rows.
 `--points` selects which grid points to re-run: `all` (default; hundreds of grid points, a cluster job), `best` (the grid point with the highest rate) or labels such as
-`12,40-45`. `--tsim auto` (the default here) gives every grid point the time limit `max(100, 10^(mean + 4·std))` of its shipped first-hit time.
+`309-311`. `--tsim auto` (the default here) gives every grid point the time limit `max(100, 10^(mean + 4·std))` of its shipped first-hit time.
 
 **What "reproduced" means.** The re-run is a new sample of the same stochastic process: new start sequences, new seeds. It cannot give the same numbers as the shipped scan, only
 numbers that agree within sampling error. `compare_scan.py` matches the grid points by `label` and reports, for the mean log10 time, the difference divided by its standard error
