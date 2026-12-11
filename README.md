@@ -72,5 +72,4 @@ optima agree within the error bars of the paper's figures. Every shipped scan fi
 for re-running it (`simulator/README.md`, "Re-running a shipped scan"); the notebooks check each re-simulated optimum against its shipped row.
 
 ## Licence and citation
-
-Please cite the paper (`CITATION.cff`). The licence of the code is to be chosen by the authors (no `LICENSE` file has been added yet).
+Please cite the paper (CITATION.cff). The code is released under the MIT licence (LICENSE); the data and figures under CC BY 4.0 (LICENSE-DATA.md).
