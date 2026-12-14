@@ -56,7 +56,7 @@ the same parameters but different random start sequences and seeds.
 "Build" parameters are fixed when the program is compiled (they set array sizes), "run" parameters are command-line arguments.
 The synergy exponent `η` is held fixed at 1 (no synergy) in every model except the synergy variant. The program still takes it as an argument (`PAR`), so enter 1.
 The CRE length `L = 256` and `R = 2` are held fixed in all shipped scans and figures. They can be changed, but the run folder names and the scan headers do not
-record them, so a changed value needs a changed run name (section 4.5).
+record them, so a changed value needs a changed run name (section 4.6).
 
 ### 1.3 From sequence to fitness
 
@@ -177,7 +177,8 @@ workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table
 #   4 grid points -> scans/tiny.dat
 ```
 
-(`--par 1` is `η = 1`, no synergy: the value to enter for every model except the synergy variant and the dimer models, where `--par` is `E_c`.)
+(`--par 1` is `η = 1`, no synergy: the value to enter for every model except the synergy variant and the dimer models, where `--par` is `E_c`.
+The values of `c_max` and `μ` here come from the shipped optimum. For any other parameter combination you have to find them first, see section 4.5.)
 
 `scans/tiny.dat` starts with a header that records the parameters and explains the columns, followed by one row per grid point
 (`eps l eta cmax mu`, then mean and standard deviation of the log10 time and of the log10 rate, `n_reached`, `success_rate`, `label`):
@@ -241,7 +242,7 @@ ridge a single simulation can run for minutes to hours until `tsim`.
 the fitness exceeds `fitLevel`. Per grid point it writes the mean and the standard deviation over the replicates of `log10(time + 1e-5)` and of the log10 of the
 rate `1/(time + 1e-5)` (`log10_rate_mean`, the adaptation rate of the paper, is minus the former), the number of replicates that adapted before `tsim` (`n_reached`) and their
 fraction (`success_rate`). Replicates that did not adapt are left out of the averages, so check `success_rate` wherever it is below 1. Grid points without any adapted replicate
-are dropped (`--keep-nan` keeps them). The header of the scan file records the model and the parameters, but not `R`, and it always states `L = 256` (section 4.5). `--delta`, `--model`, `--homodimer` and
+are dropped, and the script only prints how many are left (`--keep-nan` keeps them; section 4.5). The header of the scan file records the model and the parameters, but not `R`, and it always states `L = 256` (section 4.6). `--delta`, `--model`, `--homodimer` and
 `--nrep` tell the script what to write there, so give the same values as to the launcher.
 
 ### 4.4 The model variants
@@ -258,13 +259,59 @@ What to change for each variant (the variants are described in section 1.5; `NT 
 | dimers, full | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_full` (`--homodimer`) | `--model dimer_full` (`--homodimer`) |
 
 For example, the smooth-threshold scan with one repressor and 8 noncognate activators (shipped in `../figures/data/repression_smooth/`) uses `--nt 10 --par 1` for the table, `--nrep 1` for the
-launcher and for `collect_scan.py`, and start sequences for `NT = 10`. Give it its own `--run-name` or `--outroot`: its default run folder name is the same as that of the 9-TF scan (section 4.5).
+launcher and for `collect_scan.py`, and start sequences for `NT = 10`. Give it its own `--run-name` or `--outroot`: its default run folder name is the same as that of the 9-TF scan (section 4.6).
 
 Optional outputs are switched on at compile time, `make -C src ... EXTRA="-DSAVE_RHO"` (regulatory input of every TF), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION`
 (`src/README.md`); give the same string as `--extra` to the launcher so that it finds the program. `make_param_table.py --fitlevel 2` runs every replicate to `tsim`
 instead of stopping at `fitLevel`.
 
-### 4.5 Settings that are held fixed, and what the run folder name distinguishes
+### 4.5 Choosing `μ` and `c_max`: every new parameter combination needs a scan
+
+The adaptation rate depends strongly on `c_max` and `μ`, and there is no formula for the optimum. It also depends on everything else (`ε`, `ℓ`, `α`, `N`, `δ`, `η`, `NT`, `R`, `L` and the model
+variant). **For every new parameter combination, first scan `(c_max, μ)` to find where the optimum is, and check the success rate of the runs.** A single run at guessed values tells you little.
+The optimum of the shipped `ℓ = 6` scan (`ε = 3`, `μ ≈ 1.41`, `c_max ≈ 3.2`) is only a rough guide for other settings.
+
+Three things go wrong without any error message:
+
+1. **A run that does not adapt looks like a finished run.** It ends at `tsim` and writes its files. Its fitness stays at the plateau `F = e^(−α/2)` (0.607 for `α = 1`, 0.368 for `α = 2`),
+   the value of a gene that is off, or on, in both environments, and the time goes into thousands of neutral fixations. For example, with `ε = 3`, `ℓ = 6`, `α = 1`, `c_max = 3`, `μ = 4` and
+   `T = 20`, the last line of `fitness_0.dat` is `19.99 0.6065` after 5029 fixations. Whether a guessed point adapts also depends on the start sequence and the seed, so one run that adapts
+   does not show that the point is good either.
+2. **Grid points without any adapted replicate are dropped.** `collect_scan.py` leaves them out and prints only how many remain. In the example below, `make_param_table.py` announces
+   12 grid points and `collect_scan.py` reports `9 grid points`; the `μ = 4` column (labels 3, 7, 11) is missing. The `label` column shows which grid points are gone (gaps can also come from
+   `--band`), and `--keep-nan` keeps the empty rows.
+3. **A mean over few survivors is biased.** `log10_time_mean` is taken over the replicates that adapted. At `c_max = 3.2`, `μ = 1.2`, a run with `tsim = 0.5` has `n_reached = 3` of 5 and
+   a mean of −0.72; the same five replicates with `tsim = 20` all adapt and give −0.51. Only the fast ones had finished. Always read `n_reached` and `success_rate`, and trust a grid point
+   only where `success_rate = 1`; otherwise increase `tsim`.
+
+A practical recipe:
+
+1. **Start from the closest shipped scan.** Its best grid points (columns 4 and 5 are `c_max` and `μ`):
+
+   ```bash
+   grep -v '^#' ../figures/data/smooth_threshold/rate_Npop100_eps3_eta1_noncog8_alpha1_delta4_NS100_l6.dat | sort -g -k8,8 -r | head -3
+   ```
+
+2. **Run a coarse scan**: a few values of each parameter around that guess, 5 replicates, a small `tsim`, and its own run name (section 4.6):
+
+   ```bash
+   workflows/make_param_table.py --out tables/coarse.dat --eps 3 --l 6 --par 1 --nt 9 --alpha 1 --npop 100 --tsim 20 \
+       --cmax list:1,2,3.2 --mu list:1.2,1.41,2,4 --replicates 0:5
+   #   tables/coarse.dat: 60 simulations = 12 grid points x 5 replicates
+   workflows/run_local.py --params tables/coarse.dat --model activation --delta 4 --run-name coarse -j 2
+   workflows/collect_scan.py --runs runs/coarse --table tables/coarse.dat --delta 4 --out scans/coarse.dat
+   #   9 grid points -> scans/coarse.dat
+   ```
+
+   This took 188 s on two cores, almost all of it in the runs at `μ = 4` that never adapt and run until `tsim` (the same grid with `tsim = 0.5` took 13 s).
+   The cost of a scan is set by the grid points that do not adapt, so keep `tsim` only a few times above the time you expect near the optimum.
+3. **Read the result**: compare the number of grid points with the table, look at the `label` gaps, and check `n_reached` and `success_rate` (columns 10 and 11). Where the success rate is
+   below 1, increase `tsim` or discard the point.
+4. **Refine**: a finer grid (`linspace`, `logspace`, or `--band`) around the best coarse points, 100 replicates, and a `tsim` well above the slowest time you saw near the optimum.
+   The optimum is the grid point with the highest rate among those with `success_rate = 1`. It is the maximum of many noisy estimates, hence slightly optimistic (section 5).
+5. Use this grid point for everything that follows (more replicates, selection statistics, other analyses).
+
+### 4.6 Settings that are held fixed, and what the run folder name distinguishes
 
 All shipped scans and figures use the CRE length `L = 256` and `R = 2` (`c_min = c_max · 10^-2`). Both can be changed (`L` when the program is built and with `--lx`, `R` with `--R`),
 but the workflow does not keep track of them:

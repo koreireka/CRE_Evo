@@ -5,6 +5,10 @@ Code and processed data for
 > R. Borbély, M. Hledík, G. Tkačik. *Regulatory architectures optimized for rapid evolution of gene expression.*
 > bioRxiv 10.1101/2025.06.10.658850.
 
+> **A note on using this repository.** It was curated with Claude (Anthropic's AI assistant): the restructuring, the naming and the documentation. It is best run with the help of an AI tool
+> as well. Setting up a scan involves many choices (parameter grid, replicates, time limit, run names, cluster options), and an assistant that can read the READMEs and the code
+> helps you to make them and to catch mistakes.
+
 The repository has two parts that can be used on their own:
 
 | | what it is | start here |
