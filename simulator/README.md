@@ -54,6 +54,8 @@ the same parameters but different random start sequences and seeds.
 | `fitLevel`, `T` | stop when the fitness first reaches `fitLevel`, or at time `T` | run | 0.99 for `α = 1`, `T` large |
 
 "Build" parameters are fixed when the program is compiled (they set array sizes), "run" parameters are command-line arguments.
+The CRE length `L = 256` and `R = 2` are held fixed in all shipped scans and figures. They can be changed, but the run folder names and the scan headers do not
+record them, so a changed value needs a changed run name (section 4.5).
 
 ### 1.3 From sequence to fitness
 
@@ -236,8 +238,8 @@ ridge a single simulation can run for minutes to hours until `tsim`.
 the fitness exceeds `fitLevel`. Per grid point it writes the mean and the standard deviation over the replicates of `log10(time + 1e-5)` and of the log10 of the
 rate `1/(time + 1e-5)` (`log10_rate_mean`, the adaptation rate of the paper, is minus the former), the number of replicates that adapted before `tsim` (`n_reached`) and their
 fraction (`success_rate`). Replicates that did not adapt are left out of the averages, so check `success_rate` wherever it is below 1. Grid points without any adapted replicate
-are dropped (`--keep-nan` keeps them). The header of the scan file records the model and all parameters; `--delta`, `--model`, `--homodimer` and `--nrep` tell the script what to
-write there, so give the same values as to the launcher.
+are dropped (`--keep-nan` keeps them). The header of the scan file records the model and the parameters, but not `R`, and it always states `L = 256` (section 4.5). `--delta`, `--model`, `--homodimer` and
+`--nrep` tell the script what to write there, so give the same values as to the launcher.
 
 ### 4.4 The model variants
 
@@ -252,11 +254,40 @@ What to change for each variant (the variants are described in section 1.5; `NT 
 | dimers, full | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_full` (`--homodimer`) | `--model dimer_full` (`--homodimer`) |
 
 For example, the smooth-threshold scan with one repressor and 8 noncognate activators (shipped in `../figures/data/repression_smooth/`) uses `--nt 10` for the table, `--nrep 1` for the
-launcher and for `collect_scan.py`, and start sequences for `NT = 10`.
+launcher and for `collect_scan.py`, and start sequences for `NT = 10`. Give it its own `--run-name` or `--outroot`: its default run folder name is the same as that of the 9-TF scan (section 4.5).
 
 Optional outputs are switched on at compile time, `make -C src ... EXTRA="-DSAVE_RHO"` (regulatory input of every TF), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION`
 (`src/README.md`); give the same string as `--extra` to the launcher so that it finds the program. `make_param_table.py --fitlevel 2` runs every replicate to `tsim`
 instead of stopping at `fitLevel`.
+
+### 4.5 Settings that are held fixed, and what the run folder name distinguishes
+
+All shipped scans and figures use the CRE length `L = 256` and `R = 2` (`c_min = c_max · 10^-2`). Both can be changed (`L` when the program is built and with `--lx`, `R` with `--R`),
+but the workflow does not keep track of them:
+
+* neither is part of the default run folder name `runs/Npop<N>_eta<η>_noncog<n>_alpha<α>_delta<δ>/`;
+* the header of a scan file has no `R` entry, and `collect_scan.py` always writes `L = 256`.
+
+A run with another `R` or `L` that is sent to the same run folder therefore does not fail. With `--skip-existing`, which treats a run as finished when its `fitness_<j>.dat` exists,
+it is **silently skipped**. For example, the 2 × 2 scan of section 4.2 run again with `--R 3 --skip-existing` reports `16/16 finished (0 run, 16 skipped, 0 failed)`, and the old `R = 2`
+results stay in place. So if you need a different `R` or `L`, **change the name** of the run folder:
+
+```bash
+workflows/run_local.py --params tables/my_scan.dat --model activation --delta 4 --R 3 -j 4 \
+    --run-name "Npop{NPOP}_{PARNAME}{PAR}_noncog{NTX}_alpha{ALPHA}_delta{D0}_R{R}"
+workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4_R3 --table tables/my_scan.dat --delta 4 --out scans/my_scan_R3.dat
+```
+
+* `--run-name` is a format string with the fields `{LX} {NT} {NTX} {PARNAME} {PAR} {ALPHA} {D0} {NPOP} {R} {CMAX} {EPS} {LC}` and any literal text (`_L128`, `_rep1`, ...).
+  `slurm_array.sbatch` takes the same option. `--runs` of `collect_scan.py` is the resulting folder.
+* A different `L` also needs a program built with `LX=...` and start sequences generated for that length. Their names contain `L`, so they cannot clash.
+  Give the same `--lx` to the launcher.
+* Keep track of the values yourself: put `R` and `L` in the file name of the scan (`--out`) and correct the `L` line of its header. Re-running such a scan with `--from-scan` needs
+  `--R` and `--lx` again, because the header does not carry `R`.
+
+The same rule applies to everything else that the folder name does not contain: `--nrep`, `--model`, `--homodimer`, `--extra`, and the grid itself. For example, 9 TFs without repressors and 10 TFs
+with one repressor both give `noncog8`, and two tables with different `--cmax` or `--mu` grids reuse the labels 0, 1, 2, .... Give every scan (one table with its fixed settings) its own run folder,
+with a new `--run-name` or `--outroot`, and do not run a changed table into an old folder.
 
 ## 5. Re-running a shipped scan
 
