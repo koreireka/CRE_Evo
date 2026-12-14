@@ -9,11 +9,11 @@ compiled, everything else on the command line.
 
 ```
 simulator/src/
-  Makefile                      builds build/creevo_<model>_l<l>_L256_NT<NT>[_rep<k>][_<extra switches>]
+  Makefile                      builds build/creevo_<model>_l<l>_L256_NT<NT>[_rep<nrep>][_<extra switches>]
   sim/creevo.c                  main(): reads the command line, sets the two environments, calls evolve()
   include/
     common.h                    global state (CRE, motifs, input table), file helpers, output writers
-    gpmap_activation.h          genotype-phenotype map: monomers, synergy (eta), k repressors   (MODEL=activation)
+    gpmap_activation.h          genotype-phenotype map: monomers, synergy (eta), n_rep repressors   (MODEL=activation)
     gpmap_dimer.h               genotype-phenotype map: homo-/heterodimers                      (MODEL=dimer_approx, dimer_full)
     evolve.h                    fitness, mutation proposal, fixation probability, Gillespie loop
   tools/
@@ -42,13 +42,13 @@ Random numbers: `rand()` for the proposals (position, new letter), `drand48()` f
 ```
 make -C src MODEL=activation   LC=8  NT=4                 # NT = all TFs = 1 cognate + n noncognate activators
 make -C src MODEL=activation   LC=6  NT=10 NREP=1         # one repressor (TF 1) + 8 noncognate activators
-make -C src MODEL=activation   LC=6  NT=11 NREP=3         # k = 3 repressors (TFs 1..3) + 7 noncognate activators
+make -C src MODEL=activation   LC=6  NT=11 NREP=3         # n_rep = 3 repressors (TFs 1..3) + 7 noncognate activators
 make -C src MODEL=dimer_approx LC=12 NT=9                 # homo-/heterodimer, approximate binding (LC even)
 make -C src MODEL=dimer_full   LC=12 NT=9                 # full dimer partition function
 make -C src tools                                         # start-sequence generator, random-sequence sampler
 ```
 
-`NREP = k` (default 0) makes TFs `1..k` repressors; the remaining `n = NT - 1 - k` TFs stay noncognate activators, so `NT = 1 + k + n` and k and n can be chosen independently (any `0 <= k <= NT-1`; activation model only). `LX` (default 256) and `NE` (2, the only value
+`NREP = n_rep` (default 0) makes TFs `1..n_rep` repressors; the remaining `n = NT - 1 - n_rep` TFs stay noncognate activators, so `NT = 1 + n_rep + n` and n_rep and n can be chosen independently (any `0 <= n_rep <= NT-1`; activation model only). `LX` (default 256) and `NE` (2, the only value
 implemented) can also be set. Optional extras go into `EXTRA="-D..."` and appear in the
 file name of the binary:
 

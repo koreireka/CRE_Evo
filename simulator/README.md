@@ -28,12 +28,12 @@ the same parameters but different random start sequences and seeds.
   | TF | role | how many |
   |---|---|---|
   | 0 | **cognate activator**, the TF the CRE should respond to | 1 |
-  | 1 … k | **repressors** (optional, `NREP = k`): bound like any TF, but their input counts negative | k = 0, 1, 2, … |
-  | k+1 … NT−1 | **noncognate activators** ("crosstalk"): they bind the CRE by chance and activate | n = 0, 1, 2, … |
+  | 1 … n_rep | **repressors** (optional, `NREP = n_rep`): bound like any TF, but their input counts negative | n_rep = 0, 1, 2, … |
+  | n_rep+1 … NT−1 | **noncognate activators** ("crosstalk"): they bind the CRE by chance and activate | n = 0, 1, 2, … |
 
-  The numbers k and n are **independent**: repressors are added to the noncognate activators, they do not replace them. A model can have both (k = 1 repressor and
-  n = 8 noncognate activators, as in the shipped repression scans), only noncognate activators (k = 0, the models without repression), or only repressors (n = 0).
-  In total `NT = 1 + k + n`. The scan files give `n_noncognate` (= n) and `n_repressors` (= k) separately in their headers.
+  The numbers n_rep and n are **independent**: repressors are added to the noncognate activators, they do not replace them. A model can have both (n_rep = 1 repressor and
+  n = 8 noncognate activators, as in the shipped repression scans), only noncognate activators (n_rep = 0, the models without repression), or only repressors (n = 0).
+  In total `NT = 1 + n_rep + n`. The scan files give `n_noncognate` (= n) and `n_repressors` (= n_rep) separately in their headers.
 * **Two environments**, OFF and ON. In ON the cognate TF is at concentration `c_max` and all other TFs at `c_min = c_max · 10^-R`; in OFF it is the
   other way round. The target expression is 0 in OFF and 1 in ON.
 
@@ -48,12 +48,13 @@ the same parameters but different random start sequences and seeds.
 | `c_max`, `R` | concentration of the high-concentration TFs, `log10(c_max / c_min)` | run | scanned, 2 |
 | `μ` (`mu`) | threshold of the expression function | run | scanned |
 | `δ` (`delta`) | steepness of the expression function | run | 4 (smooth), 1e7 (sharp) |
-| `η` or `E_c` (`PAR`) | synergy exponent (activation models) or dimer interaction energy (dimer models) | run | `η = 1` |
+| `η` or `E_c` (`PAR`) | synergy exponent (activation models) or dimer interaction energy (dimer models) | run | `η = 1` (fixed) |
 | `α` (`alpha`) | selection strength | run | 1 |
 | `N` (`Npop`) | population size | run | 100 |
 | `fitLevel`, `T` | stop when the fitness first reaches `fitLevel`, or at time `T` | run | 0.99 for `α = 1`, `T` large |
 
 "Build" parameters are fixed when the program is compiled (they set array sizes), "run" parameters are command-line arguments.
+The synergy exponent `η` is held fixed at 1 (no synergy) in every model except the synergy variant. The program still takes it as an argument (`PAR`), so enter 1.
 The CRE length `L = 256` and `R = 2` are held fixed in all shipped scans and figures. They can be changed, but the run folder names and the scan headers do not
 record them, so a changed value needs a changed run name (section 4.5).
 
@@ -61,10 +62,10 @@ record them, so a changed value needs a changed run name (section 4.5).
 
 For a CRE `x` and given concentrations `c_j` (those of the environment):
 
-1. **Binding.** Slide a window of `ℓ` letters along the CRE. A window with `m` mismatches to the motif of TF `j` is occupied with probability
-   `occ = c_j / (c_j + exp(ε·m))`.
-2. **Regulatory input of a TF.** Sum over all windows and raise to the power `η`: `ρ_j = (Σ_windows occ)^η`. For `η = 1` the TFs act independently; `η > 1` is
-   synergy between the binding sites. Repressors (TFs 1…k) enter the next step with the sign flipped: `ρ_j → −ρ_j`.
+1. **Binding.** Slide a window of `ℓ` letters along the CRE. A window with `k` mismatches to the motif of TF `j` is occupied with probability
+   `occ = c_j / (c_j + exp(ε·k))`.
+2. **Regulatory input of a TF.** Sum over all windows and raise to the power `η`: `ρ_j = (Σ_windows occ)^η`. For `η = 1` the TFs act independently (no synergy); `η > 1` is
+   synergy between the binding sites. `η` is held fixed at 1 in every model except the synergy variant (section 1.5). Repressors (TFs 1…n_rep) enter the next step with the sign flipped: `ρ_j → −ρ_j`.
 3. **Expression.** `g = 1 / (1 + exp(−δ · (Σ_j ρ_j − μ)))`, evaluated once in each environment: `g_OFF`, `g_ON`. `δ = 1e7` is the
    sharp-threshold limit, `δ = 4` the smooth threshold of the main text.
 4. **Fitness.** `F = exp( −α/2 · [ (g_ON − 1)² + g_OFF² ] )`. It is 1 for perfect switching (ON → 1, OFF → 0).
@@ -91,11 +92,11 @@ All variants share steps 1.3-1.4. They differ in the binding model and in what i
 
 | variant | build (`make -C src ...`) | `PAR` | start sequences | notes |
 |---|---|---|---|---|
-| sharp threshold (STLC when `c_max` is also small) | `MODEL=activation` | `η` | default | `δ = 1e7` |
-| smooth threshold | `MODEL=activation` | `η` | default | `δ = 4` |
-| synergy | `MODEL=activation` | `η > 1` | default | |
-| **k repressors** | `MODEL=activation NREP=k NT=1+k+n` | `η` | default | TFs `1…k` are repressors (`--nrep k` for the launchers); k = 0, 1, 2, … |
-| dimers, approximate | `MODEL=dimer_approx` | `E_c` | `--homodimer` for homodimers | motif of `ℓ` letters = two half-sites; `occ = c² / (c² + exp(ε·m + E_c))`; `ℓ` even |
+| sharp threshold (STLC when `c_max` is also small) | `MODEL=activation` | `η = 1` | default | `δ = 1e7` |
+| smooth threshold | `MODEL=activation` | `η = 1` | default | `δ = 4`, no synergy |
+| synergy | `MODEL=activation` | `η > 1` | default | `δ = 4`; the only variant with `η ≠ 1` |
+| **n_rep repressors** | `MODEL=activation NREP=n_rep NT=1+n_rep+n` | `η = 1` | default | TFs `1…n_rep` are repressors (`--nrep n_rep` for the launchers); n_rep = 0, 1, 2, … |
+| dimers, approximate | `MODEL=dimer_approx` | `E_c` | `--homodimer` for homodimers | motif of `ℓ` letters = two half-sites; `occ = c² / (c² + exp(ε·k + E_c))`; `ℓ` even |
 | dimers, full partition function | `MODEL=dimer_full` | `E_c` | `--homodimer` for homodimers | the half-sites with `k1`, `k2` mismatches enter the partition function separately (formula in `src/README.md`) |
 
 Repressors exist in the `activation` model only. Their concentrations are those of the noncognate activators: high in OFF and low in ON, so a repressor lowers
@@ -124,7 +125,7 @@ src/build/generate_start_sequences 6 256 9 start/l6_L256_NT9 --count 3        # 
 src/build/creevo_activation_l6_L256_NT9  100 1 100 4 3 1.41 1 3.22 2 0.99 0 1  out start/l6_L256_NT9
 ```
 
-The arguments are `T alpha Npop delta eps mu PAR cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`). The run takes about a second and
+The arguments are `T alpha Npop delta eps mu PAR cmax R fitLevel index seed outdir seqdir` (table in `src/README.md`); `PAR` = 1 here is `η = 1`, no synergy. The run takes about a second and
 stops at the first time the fitness reaches 0.99. `out/fitness/fitness_0.dat` holds time and fitness at every fixation, `out/expression/` the expression in the
 two environments, `out/sequences/` the sequences; `out/params.txt` lists the parameters and the file formats.
 
@@ -176,6 +177,8 @@ workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table
 #   4 grid points -> scans/tiny.dat
 ```
 
+(`--par 1` is `η = 1`, no synergy: the value to enter for every model except the synergy variant and the dimer models, where `--par` is `E_c`.)
+
 `scans/tiny.dat` starts with a header that records the parameters and explains the columns, followed by one row per grid point
 (`eps l eta cmax mu`, then mean and standard deviation of the log10 time and of the log10 rate, `n_reached`, `success_rate`, `label`):
 
@@ -195,7 +198,7 @@ workflows/collect_scan.py --runs runs/Npop100_eta1_noncog8_alpha1_delta4 --table
 
 | column | meaning |
 |---|---|
-| `eps l par cmax mu` | the parameters of the run (`par` is `η` for the activation models, `E_c` for the dimer models) |
+| `eps l par cmax mu` | the parameters of the run (`par` is `η` for the activation models, `E_c` for the dimer models). `η` is always entered as 1, except in the synergy variant |
 | `index` | replicate number `j`: selects the start sequence `start_<j>.dat` and numbers the output files |
 | `label` | number of the grid point (0, 1, 2, ...; `μ` runs fastest). The rows with the same `label` form one grid point |
 | `alpha npop` | selection strength `α`, population size `N` |
@@ -243,17 +246,18 @@ are dropped (`--keep-nan` keeps them). The header of the scan file records the m
 
 ### 4.4 The model variants
 
-What to change for each variant (the variants are described in section 1.5; `NT = 1 + k + n`):
+What to change for each variant (the variants are described in section 1.5; `NT = 1 + n_rep + n`):
 
 | variant | start sequences | `make_param_table.py` | `run_local.py` / `slurm_array.sbatch` | `collect_scan.py` |
 |---|---|---|---|---|
-| sharp threshold | as above | `--par 1` (η) | `--delta 1e7` | `--delta 1e7` |
-| smooth threshold, synergy | as above | `--par η` | `--delta 4` | `--delta 4` |
-| **k repressors**, n noncognate activators | `generate_start_sequences ℓ 256 NT ...` with `NT = 1+k+n` | `--nt NT` | `--nrep k` | `--nrep k` |
+| sharp threshold | as above | `--par 1` (η = 1) | `--delta 1e7` | `--delta 1e7` |
+| smooth threshold (no synergy) | as above | `--par 1` (η = 1) | `--delta 4` | `--delta 4` |
+| synergy | as above | `--par η` (η > 1) | `--delta 4` | `--delta 4` |
+| **n_rep repressors**, n noncognate activators | `generate_start_sequences ℓ 256 NT ...` with `NT = 1+n_rep+n` | `--nt NT --par 1` | `--nrep n_rep` | `--nrep n_rep` |
 | dimers, approximate | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_approx` (`--homodimer`) | `--model dimer_approx` (`--homodimer`) |
 | dimers, full | add `--homodimer` for homodimers | `--par E_c` | `--model dimer_full` (`--homodimer`) | `--model dimer_full` (`--homodimer`) |
 
-For example, the smooth-threshold scan with one repressor and 8 noncognate activators (shipped in `../figures/data/repression_smooth/`) uses `--nt 10` for the table, `--nrep 1` for the
+For example, the smooth-threshold scan with one repressor and 8 noncognate activators (shipped in `../figures/data/repression_smooth/`) uses `--nt 10 --par 1` for the table, `--nrep 1` for the
 launcher and for `collect_scan.py`, and start sequences for `NT = 10`. Give it its own `--run-name` or `--outroot`: its default run folder name is the same as that of the 9-TF scan (section 4.5).
 
 Optional outputs are switched on at compile time, `make -C src ... EXTRA="-DSAVE_RHO"` (regulatory input of every TF), `-DSAVE_FITNESS_ONLY`, `-DSAVE_FINAL_ONLY`, `-DSAVE_ALL_SELECTION`
@@ -332,8 +336,8 @@ tests/smoke_test.sh        # about 10 s, works in a temporary folder and prints 
 
 The test checks that the plumbing works, not the science:
 
-* every model variant compiles (monomer, one and three repressors, approximate and full dimers, optional outputs), and the monomer and the k = 3 models run;
-* the same seed gives byte-identical output files, and with `k` repressors the regulatory input of TFs `1..k` is negative and the others' positive;
+* every model variant compiles (monomer, one and three repressors, approximate and full dimers, optional outputs), and the monomer and the n_rep = 3 models run;
+* the same seed gives byte-identical output files, and with `n_rep` repressors the regulatory input of TFs `1..n_rep` is negative and the others' positive;
 * the whole chain parameter table -> runs -> scan file works on a 2 × 2 grid, the scan header records the right parameters, and a table made `--from-scan` from that scan
   matches the table it came from (also with `--points best`).
 
